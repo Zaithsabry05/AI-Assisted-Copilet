@@ -13,26 +13,32 @@ import {
   FileText,
   CheckCircle2,
   ArrowRight,
-  PlusCircle
+  PlusCircle,
+  Trash2
 } from 'lucide-react';
 import { vacancyRequestAPI } from '../../services/api';
+import { useToast } from '../../hooks/useToast';
 import { DEPARTMENT_SUGGESTIONS } from '../../utils/constants';
 import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorAlert from '../../components/common/ErrorAlert';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 import { formatDate } from '../../utils/formatters';
 
 const STATUS_FILTERS = ['All', 'Submitted', 'DraftGenerated', 'VacancyCreated'];
 
 const HRDepartmentRequestsPage = () => {
+  const { showToast } = useToast();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [deletingReq, setDeletingReq] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   const loadRequests = useCallback(() => {
     setLoading(true);
@@ -47,6 +53,21 @@ const HRDepartmentRequestsPage = () => {
   useEffect(() => {
     loadRequests();
   }, [loadRequests]);
+
+  const handleConfirmDelete = async () => {
+    if (!deletingReq) return;
+    setDeletingBusy(true);
+    try {
+      await vacancyRequestAPI.delete(deletingReq._id);
+      showToast(`Deleted hiring request "${deletingReq.roleTitle}"`);
+      setRequests((prev) => prev.filter((r) => r._id !== deletingReq._id));
+      setDeletingReq(null);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete hiring request', 'error');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
 
   const departmentOptions = useMemo(() => {
     const set = new Set(DEPARTMENT_SUGGESTIONS);
@@ -241,13 +262,22 @@ const HRDepartmentRequestsPage = () => {
                         ? 'AI draft ready — open to review, refine, or regenerate before submitting for approval.'
                         : 'Ready for AI drafting — generates job description, responsibilities, required & preferred skills.'}
                     </p>
-                    <Link
-                      to={`/hr/vacancies/new?requestId=${req._id}`}
-                      state={{ request: req }}
-                      className="btn-primary"
-                    >
-                      <Sparkles className="h-4 w-4" /> Generate Vacancy with AI
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/hr/vacancies/new?requestId=${req._id}`}
+                        state={{ request: req }}
+                        className="btn-primary"
+                      >
+                        <Sparkles className="h-4 w-4" /> Generate Vacancy with AI
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingReq(req)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#E91D27] transition hover:bg-[#E91D27] hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </div>
                   </>
                 )}
               </div>
@@ -255,6 +285,19 @@ const HRDepartmentRequestsPage = () => {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingReq)}
+        title="Delete Department Hiring Request"
+        description="This will permanently delete this hiring request from the queue. This action cannot be undone."
+        itemLabel={
+          deletingReq ? `${deletingReq.roleTitle} — ${deletingReq.department} (${deletingReq.status})` : ''
+        }
+        confirmLabel="Delete Request"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingReq(null)}
+      />
     </div>
   );
 };

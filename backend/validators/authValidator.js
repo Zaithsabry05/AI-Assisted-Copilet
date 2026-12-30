@@ -37,4 +37,24 @@ const validateResetPassword = (req, res, next) => {
   next();
 };
 
-module.exports = { validateRegister, validateLogin, validateForgotPassword, validateResetPassword };
+const validateAdminResetPassword = (req, res, next) => {
+  const { newPassword, password, generateRandom } = req.body || {};
+  const hasPassword = newPassword !== undefined && newPassword !== null && newPassword !== ''
+    || password !== undefined && password !== null && password !== '';
+  if (generateRandom === true && !hasPassword) {
+    return next();
+  }
+  const pwd = newPassword !== undefined ? newPassword : password;
+  if (typeof pwd !== 'string' || pwd.length < 6) {
+    return ApiResponse.error(res, 'New password must be at least 6 characters (or enable automatic password generation)', 400);
+  }
+  next();
+};
+
+module.exports = {
+  validateRegister,
+  validateLogin,
+  validateForgotPassword,
+  validateResetPassword,
+  validateAdminResetPassword
+};

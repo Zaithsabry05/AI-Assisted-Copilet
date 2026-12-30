@@ -8,7 +8,8 @@ import {
   UserCheck,
   GraduationCap,
   ArrowRight,
-  UserPlus
+  UserPlus,
+  KeyRound
 } from 'lucide-react';
 import { authAPI } from '../../services/api';
 import { ROLE_LABELS } from '../../utils/constants';
@@ -21,6 +22,8 @@ const EMPLOYEE_ROLES = ['HR', 'DepartmentLead', 'Admin'];
 
 const AdminDashboardPage = () => {
   const [users, setUsers] = useState([]);
+  const [resetRequests, setResetRequests] = useState([]);
+  const [directoryTab, setDirectoryTab] = useState('All');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -28,13 +31,15 @@ const AdminDashboardPage = () => {
     let cancelled = false;
     setLoading(true);
     setError('');
-    authAPI
-      .getUsers()
-      .then((res) => {
-        if (!cancelled) setUsers(res.data?.data || []);
+    Promise.all([authAPI.getUsers(), authAPI.getPasswordResetRequests()])
+      .then(([usersRes, resetsRes]) => {
+        if (!cancelled) {
+          setUsers(usersRes.data?.data || []);
+          setResetRequests(resetsRes.data?.data || []);
+        }
       })
       .catch((err) => {
-        if (!cancelled) setError(err.response?.data?.message || 'Failed to load user accounts.');
+        if (!cancelled) setError(err.response?.data?.message || 'Failed to load administrator overview.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -47,33 +52,66 @@ const AdminDashboardPage = () => {
   if (loading) return <LoadingSpinner label="Loading System Admin overview..." />;
 
   const employees = users.filter((u) => EMPLOYEE_ROLES.includes(u.role));
+  const candidates = users.filter((u) => u.role === 'Candidate');
   const hrCount = users.filter((u) => u.role === 'HR').length;
   const deptLeadCount = users.filter((u) => u.role === 'DepartmentLead').length;
-  const adminCount = users.filter((u) => u.role === 'Admin').length;
   const activeCount = users.filter((u) => u.isActive !== false).length;
-  const candidateCount = users.filter((u) => u.role === 'Candidate').length;
+  const pendingResets = resetRequests.filter((r) => r.status === 'Pending');
+
+  const directoryUsers =
+    directoryTab === 'Staff'
+      ? employees
+      : directoryTab === 'Candidates'
+        ? candidates
+        : users;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="System Administrator Dashboard"
-        subtitle="Provision and govern Surge Global employee accounts across HR, Department Leads, and System Administrators."
+        subtitle="Manage Staff and Candidate accounts, review forgot-password requests, and email replacement credentials."
         actions={
-          <Link to="/admin/users" className="btn-primary">
-            <UserPlus className="h-4 w-4" /> Manage Employee Accounts
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/password-resets" className="btn-secondary">
+              <KeyRound className="h-4 w-4 text-[#E91D27]" />
+              Password Resets{pendingResets.length > 0 ? ` (${pendingResets.length})` : ''}
+            </Link>
+            <Link to="/admin/users" className="btn-primary">
+              <UserPlus className="h-4 w-4" /> Manage User Accounts
+            </Link>
+          </div>
         }
       />
 
       <ErrorAlert message={error} />
 
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <Link to="/admin/password-resets" className="block transition-transform hover:-translate-y-0.5">
+          <KpiCard
+            title="Pending Password Resets"
+            value={pendingResets.length}
+            subtitle={
+              pendingResets.length > 0
+                ? 'Action required — click to fulfill'
+                : 'All reset requests handled'
+            }
+            icon={KeyRound}
+            accent={pendingResets.length > 0 ? 'rose' : 'green'}
+          />
+        </Link>
         <KpiCard
-          title="Total Employees"
+          title="Staff Accounts"
           value={employees.length}
           subtitle="HR, Department Leads & Admins"
           icon={Users}
           accent="orange"
+        />
+        <KpiCard
+          title="Candidate Accounts"
+          value={candidates.length}
+          subtitle="Self-registered & Admin-managed"
+          icon={GraduationCap}
+          accent="navy"
         />
         <KpiCard
           title="HR Managers"
@@ -90,67 +128,127 @@ const AdminDashboardPage = () => {
           accent="amber"
         />
         <KpiCard
-          title="System Admins"
-          value={adminCount}
-          subtitle="Account provisioning & access"
-          icon={ShieldCheck}
-          accent="rose"
-        />
-        <KpiCard
           title="Active Accounts"
           value={activeCount}
           subtitle={`Out of ${users.length} total accounts`}
           icon={UserCheck}
           accent="green"
         />
-        <KpiCard
-          title="Candidates"
-          value={candidateCount}
-          subtitle="Self-registered job applicants"
-          icon={GraduationCap}
-          accent="navy"
-        />
+      </div>
+
+      {/* Pending Password Reset Requests Panel */}
+      <div className="card p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E4] pb-3">
+          <div>
+            <h2 className="text-base font-bold text-[#000000]">Pending Staff Password Reset Requests</h2>
+            <p className="text-xs text-[#747474]">
+              Forgot-password requests submitted by internal Staff. Candidates automatically receive a self-service reset link by email.
+            </p>
+          </div>
+          <Link
+            to="/admin/password-resets"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:text-[#000000]"
+          >
+            Open Reset Queue <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {pendingResets.length === 0 ? (
+          <p className="py-4 text-sm text-[#747474]">
+            No pending password reset requests right now.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#F2F2F2]">
+            {pendingResets.slice(0, 5).map((req) => (
+              <div key={req._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-[#171717]">{req.userName}</p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        req.userRole === 'Candidate'
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'bg-[#F2F2F2] text-[#171717]'
+                      }`}
+                    >
+                      {ROLE_LABELS[req.userRole] || req.userRole}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-[#747474]">{req.userEmail}</p>
+                </div>
+                <Link
+                  to="/admin/password-resets"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#E91D27] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#171717]"
+                >
+                  <KeyRound className="h-3.5 w-3.5" /> Review &amp; Reset
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card p-6 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between border-b border-[#E4E4E4] pb-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E4] pb-3">
             <div>
-              <h2 className="text-base font-bold text-[#000000]">Internal Staff Directory</h2>
-              <p className="text-xs text-[#747474]">Latest provisioned employee accounts</p>
+              <h2 className="text-base font-bold text-[#000000]">Account Directory</h2>
+              <p className="text-xs text-[#747474]">Recent staff and candidate accounts</p>
             </div>
-            <Link
-              to="/admin/users"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:text-[#000000]"
-            >
-              Open Console <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-2">
+              {['All', 'Staff', 'Candidates'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setDirectoryTab(tab)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                    directoryTab === tab
+                      ? 'border-[#171717] bg-[#171717] text-white'
+                      : 'border-[#E4E4E4] bg-white text-[#747474] hover:border-[#E91D27] hover:text-[#E91D27]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+              <Link
+                to="/admin/users"
+                className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:text-[#000000]"
+              >
+                Open Console <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
 
           <div className="divide-y divide-[#F2F2F2]">
-            {employees.slice(0, 6).map((emp) => (
-              <div key={emp._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            {directoryUsers.slice(0, 6).map((account) => (
+              <div key={account._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#171717]">{emp.name}</p>
-                  <p className="truncate text-xs text-[#747474]">{emp.email}</p>
+                  <p className="truncate text-sm font-semibold text-[#171717]">{account.name}</p>
+                  <p className="truncate text-xs text-[#747474]">{account.email}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-[#E4E4E4] bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-semibold text-[#171717]">
-                    {ROLE_LABELS[emp.role] || emp.role}
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      account.role === 'Candidate'
+                        ? 'border-blue-200 bg-blue-50 text-blue-700'
+                        : 'border-[#E4E4E4] bg-[#FAFAFA] text-[#171717]'
+                    }`}
+                  >
+                    {ROLE_LABELS[account.role] || account.role}
                   </span>
-                  {emp.department && (
+                  {account.department && (
                     <span className="rounded-full border border-[#E91D27]/20 bg-[#E91D27]/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#E91D27]">
-                      {emp.department}
+                      {account.department}
                     </span>
                   )}
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      emp.isActive !== false
+                      account.isActive !== false
                         ? 'bg-emerald-50 text-emerald-700'
                         : 'bg-rose-50 text-[#680D11]'
                     }`}
                   >
-                    {emp.isActive !== false ? 'Active' : 'Inactive'}
+                    {account.isActive !== false ? 'Active' : 'Inactive'}
                   </span>
                 </div>
               </div>
@@ -165,7 +263,7 @@ const AdminDashboardPage = () => {
             </div>
             <h2 className="text-base font-bold text-[#000000]">Role Governance Scope</h2>
             <p className="text-sm leading-relaxed text-[#747474]">
-              System Administrators exclusively manage employee provisioning, department assignments, password resets, and account activation status.
+              System Administrators manage both internal staff and candidate accounts (profiles, edits, activation status) and handle forgot-password requests for internal staff. Candidates reset their own passwords immediately via emailed reset links.
             </p>
             <ul className="space-y-1.5 text-xs text-[#747474]">
               <li>• <strong className="text-[#171717]">HR Manager:</strong> Creates/publishes roles, runs AI CV screening &amp; shortlists candidates.</li>
@@ -175,7 +273,7 @@ const AdminDashboardPage = () => {
           </div>
 
           <Link to="/admin/users" className="btn-primary mt-6 w-full">
-            Go to Employee Accounts <ArrowRight className="h-4 w-4" />
+            Go to User Accounts <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>

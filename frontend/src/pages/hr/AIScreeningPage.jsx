@@ -96,7 +96,7 @@ const AIScreeningPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="AI CV Screening & Ranking"
-        subtitle="FR04: Anonymised, bias-checked, prompt-injection-guarded skill matching. Human HR controls all shortlisting."
+        subtitle="Anonymised, bias-checked, prompt-injection-guarded skill matching. Human HR controls all shortlisting."
         actions={
           <button onClick={handleBatchScreen} disabled={batchRunning || !selectedVacancy} className="btn-primary">
             <Sparkles className="h-4 w-4" /> {batchRunning ? 'Screening...' : 'Run Batch Re-Screen'}

@@ -75,20 +75,20 @@ const LoginPage = () => {
 
           <div className="relative z-10">
             <span className="surge-pill-dark">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#E91D27]" /> Unified Access Portal
+              <ShieldCheck className="h-3.5 w-3.5 text-[#E91D27]" /> Surge Global Careers
             </span>
             <h2 className="mt-4 text-2xl font-bold leading-tight text-white">
               Surge Global <span className="text-gradient-hero">Hiring Copilot</span>
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#E4E4E4]">
-              Sign in with your Candidate or internal Surge Global staff credentials. Your workspace automatically adapts to your assigned role.
+              Sign in to explore open roles, manage your profile, and track your application progress.
             </p>
           </div>
 
           <div className="relative z-10 mt-8 space-y-2 rounded-xl border border-white/15 bg-[#171717]/75 p-4 text-xs text-[#E4E4E4] backdrop-blur-md">
-            <p className="font-semibold text-white">Need an internal staff account?</p>
+            <p className="font-semibold text-white">New to Surge Global?</p>
             <p className="text-[#C6C6C6]">
-              Internal staff accounts (HR Manager, Department Lead, System Administrator) are provisioned securely by your System Administrator.
+              Create a free account to apply for open positions and follow your application status in real time.
             </p>
           </div>
         </div>
@@ -111,7 +111,7 @@ const LoginPage = () => {
                   type="email"
                   autoComplete="email"
                   className="input-field pl-10"
-                  placeholder="you@company.com"
+                  placeholder="you@example.com"
                   {...register('email', { required: 'Email is required' })}
                 />
               </div>

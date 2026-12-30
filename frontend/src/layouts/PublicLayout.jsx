@@ -160,7 +160,7 @@ const PublicLayout = () => {
             <h4 className="text-sm font-semibold text-[#000000]">Trust & Governance</h4>
             <ul className="mt-3 space-y-2 text-xs text-[#A2A2A2]">
               <li><Link to="/privacy" className="transition-colors duration-300 hover:text-[#171717]">Privacy & AI Ethics Policy</Link></li>
-              <li><Link to="/login" className="transition-colors duration-300 hover:text-[#171717]">Employee Portal</Link></li>
+              <li><Link to="/login" className="transition-colors duration-300 hover:text-[#171717]">Sign In</Link></li>
             </ul>
           </div>
         </div>

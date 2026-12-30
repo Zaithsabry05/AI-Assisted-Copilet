@@ -36,14 +36,20 @@ api.interceptors.response.use(
 export const authAPI = {
   login: (payload) => api.post('/auth/login', payload),
   register: (payload) => api.post('/auth/register', payload),
-  forgotPassword: (payload) => api.post('/auth/forgot-password', payload),
+  forgotPassword: (payload) => api.post('/auth/forgot-password', payload, { timeout: 45000 }),
   resetPassword: (payload) => api.post('/auth/reset-password', payload),
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (payload) => api.put('/auth/profile', payload),
   changePassword: (payload) => api.put('/auth/change-password', payload),
   getUsers: (params) => api.get('/auth/users', { params }),
   createUser: (payload) => api.post('/auth/users', payload),
-  updateUser: (id, payload) => api.put(`/auth/users/${id}`, payload)
+  updateUser: (id, payload) => api.put(`/auth/users/${id}`, payload),
+  deleteUser: (id) => api.delete(`/auth/users/${id}`),
+  resetUserPassword: (id, payload) => api.post(`/auth/users/${id}/reset-password`, payload, { timeout: 45000 }),
+  getPasswordResetRequests: (params) => api.get('/auth/password-reset-requests', { params }),
+  completePasswordResetRequest: (id, payload) => api.post(`/auth/password-reset-requests/${id}/complete`, payload, { timeout: 45000 }),
+  rejectPasswordResetRequest: (id, payload) => api.post(`/auth/password-reset-requests/${id}/reject`, payload),
+  deletePasswordResetRequest: (id) => api.delete(`/auth/password-reset-requests/${id}`)
 };
 
 export const vacancyAPI = {
@@ -53,6 +59,7 @@ export const vacancyAPI = {
   update: (id, payload) => api.put(`/vacancies/${id}`, payload),
   updateStatus: (id, payload) => api.put(`/vacancies/${id}/status`, payload),
   close: (id) => api.delete(`/vacancies/${id}`),
+  permanentDelete: (id) => api.delete(`/vacancies/${id}/permanent`),
   generateWithAI: (payload) => api.post('/vacancies/generate-ai', payload, { timeout: 60000 })
 };
 
@@ -60,7 +67,8 @@ export const vacancyRequestAPI = {
   create: (payload) => api.post('/vacancy-requests', payload),
   list: (params) => api.get('/vacancy-requests', { params }),
   getById: (id) => api.get(`/vacancy-requests/${id}`),
-  generate: (id) => api.post(`/vacancy-requests/${id}/generate`, {}, { timeout: 60000 })
+  generate: (id) => api.post(`/vacancy-requests/${id}/generate`, {}, { timeout: 60000 }),
+  delete: (id) => api.delete(`/vacancy-requests/${id}`)
 };
 
 export const applicationAPI = {
@@ -72,6 +80,7 @@ export const applicationAPI = {
   listMine: () => api.get('/applications/my'),
   getById: (id) => api.get(`/applications/${id}`),
   updateStatus: (id, payload) => api.put(`/applications/${id}/status`, payload),
+  delete: (id) => api.delete(`/applications/${id}`),
   downloadCV: (id) => api.get(`/applications/${id}/cv`, { responseType: 'blob' })
 };
 

@@ -12,7 +12,8 @@ const {
   getVacancyById,
   updateVacancy,
   updateVacancyStatus,
-  deleteVacancy
+  deleteVacancy,
+  permanentDeleteVacancy
 } = require('../controllers/vacancyController');
 const { validateVacancy, validateVacancyStatus } = require('../validators/vacancyValidator');
 const { protect, optionalProtect } = require('../middleware/authMiddleware');
@@ -24,6 +25,7 @@ router.get('/', optionalProtect, getVacancies);
 router.get('/:id', optionalProtect, getVacancyById);
 router.put('/:id', protect, authorizeRoles('HR', 'DepartmentLead'), updateVacancy);
 router.put('/:id/status', protect, authorizeRoles('HR', 'DepartmentLead'), validateVacancyStatus, updateVacancyStatus);
+router.delete('/:id/permanent', protect, authorizeRoles('HR'), permanentDeleteVacancy);
 router.delete('/:id', protect, authorizeRoles('HR'), deleteVacancy);
 
 module.exports = router;

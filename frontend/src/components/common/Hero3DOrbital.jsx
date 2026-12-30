@@ -22,11 +22,11 @@ const Hero3DOrbital = () => (
           <p className="text-[11px] font-bold uppercase tracking-widest text-[#E91D27]">
             Neural Talent Core
           </p>
-          <p className="mt-0.5 text-sm font-bold text-white">AI-Assisted Recruitment Engine</p>
+          <p className="mt-0.5 text-sm font-bold text-white">Ethical Talent Matching Engine</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F2F2F2]/15 bg-[#171717]/60 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
           <span className="h-2 w-2 animate-ping rounded-full bg-[#E91D27]" />
-          Human-Controlled
+          Human-Reviewed
         </span>
       </div>
 
@@ -55,7 +55,7 @@ const Hero3DOrbital = () => (
 
         {/* Floating Telemetry Chips */}
         <div className="absolute left-0 top-4 animate-float-slow rounded-xl border border-[#F2F2F2]/15 bg-[#171717]/75 px-3.5 py-2 text-xs shadow-lg backdrop-blur-md transition-transform duration-300 group-hover:-translate-y-0.5">
-          <p className="font-bold text-white">PII Anonymised</p>
+          <p className="font-bold text-white">Blind Screening</p>
           <p className="text-[10px] text-[#C6C6C6]">Bias-Free Evaluation</p>
         </div>
 
@@ -63,23 +63,23 @@ const Hero3DOrbital = () => (
           <div className="flex items-center gap-1.5 font-bold text-white">
             <UserCheck className="h-3.5 w-3.5 text-[#E91D27]" /> Explainable Match
           </div>
-          <p className="text-[10px] text-[#C6C6C6]">Prompt Injection Guard</p>
+          <p className="text-[10px] text-[#C6C6C6]">Evidence-Backed Insights</p>
         </div>
       </div>
 
       {/* Bottom Governance Highlights */}
       <div className="relative z-10 grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-center text-[11px]">
         <div className="rounded-xl border border-[#F2F2F2]/10 bg-[#171717]/70 p-2.5 backdrop-blur-sm transition-colors duration-300 hover:border-[#E91D27]/60">
-          <p className="font-extrabold text-white">PDF / DOCX</p>
-          <p className="text-[#C6C6C6]">Protected Storage</p>
+          <p className="font-extrabold text-white">PDF &amp; DOCX</p>
+          <p className="text-[#C6C6C6]">Encrypted CV Vault</p>
         </div>
         <div className="rounded-xl border border-[#F2F2F2]/10 bg-[#171717]/70 p-2.5 backdrop-blur-sm transition-colors duration-300 hover:border-[#E91D27]/60">
-          <p className="font-extrabold text-[#E91D27]">4 Roles</p>
-          <p className="text-[#C6C6C6]">Role-Isolated</p>
+          <p className="font-extrabold text-[#E91D27]">Zero Auto-Reject</p>
+          <p className="text-[#C6C6C6]">Human Final Decisions</p>
         </div>
         <div className="rounded-xl border border-[#F2F2F2]/10 bg-[#171717]/70 p-2.5 backdrop-blur-sm transition-colors duration-300 hover:border-[#E91D27]/60">
-          <p className="font-extrabold text-white">FR01–FR05</p>
-          <p className="text-[#C6C6C6]">Full Audit Trail</p>
+          <p className="font-extrabold text-white">Merit-Based</p>
+          <p className="text-[#C6C6C6]">Skills &amp; Impact Focus</p>
         </div>
       </div>
     </div>

@@ -16,46 +16,95 @@ const DEMO_USERS = [
     skills: ['React', 'JavaScript', 'Node.js', 'MongoDB']
   },
   {
-    name: 'Nadia Perera (HR)',
-    email: 'hr@surgeglobal.demo',
+    name: 'Tharushi Perera (HR Manager)',
+    email: 'hr@surge.global',
     password: 'Password123!',
     role: 'HR',
-    department: 'People & Talent'
+    department: 'People & Culture'
   },
   {
-    name: 'Kavinda Silva (Engineering Lead)',
-    email: 'eng.lead@surgeglobal.demo',
+    name: 'Kasun Jayawardena (Software Engineering Lead)',
+    email: 'engineering.lead@surge.global',
     password: 'Password123!',
     role: 'DepartmentLead',
-    department: 'Engineering'
+    department: 'Software Engineering'
   },
   {
-    name: 'Dr. Amaya Fernando (AI & Analytics Lead)',
-    email: 'ai.lead@surgeglobal.demo',
+    name: 'Amaya Fernando (Data Science & AI Lead)',
+    email: 'data.ai.lead@surge.global',
     password: 'Password123!',
     role: 'DepartmentLead',
-    department: 'AI & Analytics'
+    department: 'Data Science & AI'
   },
   {
-    name: 'Dilshan Jayawardena (Design Lead)',
-    email: 'design.lead@surgeglobal.demo',
+    name: 'Shenal De Silva (Performance Marketing Lead)',
+    email: 'marketing.lead@surge.global',
     password: 'Password123!',
     role: 'DepartmentLead',
-    department: 'Design'
+    department: 'Performance Marketing & Growth'
+  },
+  {
+    name: 'Dilshan Wijesekera (Creative & Design Lead)',
+    email: 'design.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Creative Services & Design'
+  },
+  {
+    name: 'Dinithi Gunasekara (Web Development Lead)',
+    email: 'webdev.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Web Development'
+  },
+  {
+    name: 'Nuwan Bandara (Technical Operations Lead)',
+    email: 'techops.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Technical Operations'
+  },
+  {
+    name: 'Hashini Rodrigo (Project Management Lead)',
+    email: 'pm.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Project Management'
+  },
+  {
+    name: 'Chamara Senanayake (Quality Assurance Lead)',
+    email: 'qa.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Quality Assurance'
+  },
+  {
+    name: 'Malith Karunaratne (IT Lead)',
+    email: 'it.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Information Technology'
+  },
+  {
+    name: 'Sashini Ratnayake (Finance & Operations Lead)',
+    email: 'finance.lead@surge.global',
+    password: 'Password123!',
+    role: 'DepartmentLead',
+    department: 'Finance & Operations'
   },
   {
     name: 'System Admin',
     email: 'admin@surgeglobal.demo',
     password: 'Password123!',
     role: 'Admin',
-    department: 'IT Security'
+    department: 'Information Technology'
   }
 ];
 
 const DEMO_VACANCIES = [
   {
     title: 'Senior Full Stack Engineer',
-    department: 'Engineering',
+    department: 'Software Engineering',
     location: 'Colombo / Hybrid',
     employmentType: 'Full-Time',
     salaryRange: '$3,500 - $5,000 / month',
@@ -68,7 +117,7 @@ const DEMO_VACANCIES = [
   },
   {
     title: 'AI & Data Solutions Specialist',
-    department: 'AI & Analytics',
+    department: 'Data Science & AI',
     location: 'Remote / Colombo',
     employmentType: 'Full-Time',
     salaryRange: '$3,200 - $4,800 / month',
@@ -81,7 +130,7 @@ const DEMO_VACANCIES = [
   },
   {
     title: 'Product UI/UX Designer',
-    department: 'Design',
+    department: 'Creative Services & Design',
     location: 'Colombo / Hybrid',
     employmentType: 'Full-Time',
     salaryRange: '$2,400 - $3,400 / month',
@@ -97,7 +146,7 @@ const DEMO_VACANCIES = [
 const DEMO_VACANCY_REQUESTS = [
   {
     roleTitle: 'Cloud Platform & DevOps Engineer',
-    department: 'Engineering',
+    department: 'Software Engineering',
     requirementDescription:
       'We need an experienced engineer to design and maintain our AWS cloud infrastructure, automate CI/CD pipelines, containerize Node.js and React workloads using Docker, and improve observability across microservices. At least 4 years of production experience required. Preferred: Kubernetes, Terraform, and TypeScript.',
     location: 'Colombo / Hybrid',
@@ -105,11 +154,11 @@ const DEMO_VACANCY_REQUESTS = [
     experienceYears: 4,
     salaryRange: '$3,400 - $4,600 / month',
     status: 'Submitted',
-    leadEmail: 'eng.lead@surgeglobal.demo'
+    leadEmail: 'engineering.lead@surge.global'
   },
   {
     roleTitle: 'Applied NLP & LLM Engineer',
-    department: 'AI & Analytics',
+    department: 'Data Science & AI',
     requirementDescription:
       'Looking for an AI engineer to build ethical document-parsing pipelines, retrieval-augmented generation (RAG) workflows, and bias-evaluation harnesses in Python, FastAPI, NLP, and SQL with 3+ years experience. Nice to have: PyTorch, Docker, AWS, and TypeScript.',
     location: 'Remote / Colombo',
@@ -117,7 +166,7 @@ const DEMO_VACANCY_REQUESTS = [
     experienceYears: 3,
     salaryRange: '$3,200 - $4,500 / month',
     status: 'Submitted',
-    leadEmail: 'ai.lead@surgeglobal.demo'
+    leadEmail: 'data.ai.lead@surge.global'
   }
 ];
 

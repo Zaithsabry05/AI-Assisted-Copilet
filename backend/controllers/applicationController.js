@@ -7,8 +7,10 @@
 // PB22-PB25: HR view ranked candidates, review evidence, and manual shortlist/reject decisions
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
 const Application = require('../models/Application');
 const Vacancy = require('../models/Vacancy');
+const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { parseCVFile, extractStructuredCVInfo } = require('../services/ai/cvParsingService');
@@ -313,11 +315,64 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, application, 'Application status updated');
 });
 
+const deleteApplication = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return ApiResponse.error(res, 'Invalid application ID', 400);
+  }
+
+  const app = await Application.findById(req.params.id);
+  if (!app) return ApiResponse.error(res, 'Application not found', 404);
+
+  if (req.user.role === 'Candidate' && !candidateOwnsApplication(app, req.user)) {
+    return ApiResponse.error(res, 'Not authorized to delete this application', 403);
+  }
+
+  const safeFilename = path.basename(app.cvFileUrl || '');
+  if (safeFilename) {
+    const resolvedPath = path.join(__dirname, '..', 'uploads', 'cvs', safeFilename);
+    if (fs.existsSync(resolvedPath)) {
+      try {
+        fs.unlinkSync(resolvedPath);
+      } catch {
+        // Ignore file cleanup errors
+      }
+    }
+  }
+
+  await Notification.deleteMany({
+    relatedEntityType: 'Application',
+    relatedEntityId: app._id.toString()
+  });
+
+  await Application.findByIdAndDelete(app._id);
+
+  await AuditLog.create({
+    action: req.user.role === 'Candidate' ? 'WITHDRAW_APPLICATION' : 'DELETE_APPLICATION',
+    entityType: 'Application',
+    entityId: app._id.toString(),
+    performedBy: req.user?.email || req.user?.id,
+    userRole: req.user?.role,
+    ipAddress: req.ip,
+    details: {
+      candidateEmail: app.candidateEmail,
+      vacancyId: app.vacancyId?.toString(),
+      status: app.status
+    }
+  });
+
+  return ApiResponse.success(
+    res,
+    { id: app._id },
+    req.user.role === 'Candidate' ? 'Application withdrawn and removed' : 'Application deleted successfully'
+  );
+});
+
 module.exports = {
   submitApplication,
   getApplications,
   getMyApplications,
   getApplicationById,
   downloadApplicationCV,
-  updateApplicationStatus
+  updateApplicationStatus,
+  deleteApplication
 };

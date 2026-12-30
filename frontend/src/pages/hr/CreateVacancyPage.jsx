@@ -11,7 +11,11 @@ import {
   FileText,
   CheckCircle2,
   Inbox,
-  Wand2
+  Wand2,
+  MapPin,
+  Briefcase,
+  Clock,
+  DollarSign
 } from 'lucide-react';
 import { vacancyAPI, vacancyRequestAPI } from '../../services/api';
 import { DEPARTMENT_SUGGESTIONS } from '../../utils/constants';
@@ -38,18 +42,32 @@ const getAIEngineLabel = (meta) => {
   return meta.aiMode ? String(meta.aiMode) : 'Development Mock';
 };
 
-const draftToFormValues = (draft, fallbackRequest = null) => ({
-  title: draft?.title || fallbackRequest?.roleTitle || '',
-  department: fallbackRequest?.department || draft?.department || '',
-  location: draft?.location || fallbackRequest?.location || 'Colombo / Hybrid',
-  employmentType: draft?.employmentType || fallbackRequest?.employmentType || 'Full-Time',
-  salaryRange: draft?.salaryRange || fallbackRequest?.salaryRange || 'Competitive',
-  experienceYears: draft?.experienceYears ?? fallbackRequest?.experienceYears ?? 2,
-  description: draft?.description || '',
-  responsibilities: draft?.responsibilities || '',
-  requiredSkills: Array.isArray(draft?.requiredSkills) ? draft.requiredSkills : [],
-  preferredSkills: Array.isArray(draft?.preferredSkills) ? draft.preferredSkills : []
-});
+const draftToFormValues = (draft, fallbackRequest = null) => {
+  const reqSalary =
+    typeof fallbackRequest?.salaryRange === 'string' ? fallbackRequest.salaryRange.trim() : '';
+  const hasExplicitReqSalary = reqSalary !== '' && reqSalary.toLowerCase() !== 'competitive';
+  const hasExplicitReqExp =
+    fallbackRequest?.experienceYears !== undefined &&
+    fallbackRequest?.experienceYears !== null &&
+    Number(fallbackRequest.experienceYears) > 0;
+
+  return {
+    title: draft?.title || fallbackRequest?.roleTitle || '',
+    department: fallbackRequest?.department || draft?.department || '',
+    location: fallbackRequest?.location || draft?.location || 'Colombo / Hybrid',
+    employmentType: fallbackRequest?.employmentType || draft?.employmentType || 'Full-Time',
+    salaryRange: hasExplicitReqSalary
+      ? reqSalary
+      : draft?.salaryRange || fallbackRequest?.salaryRange || 'Competitive',
+    experienceYears: hasExplicitReqExp
+      ? Number(fallbackRequest.experienceYears)
+      : draft?.experienceYears ?? fallbackRequest?.experienceYears ?? 0,
+    description: draft?.description || '',
+    responsibilities: draft?.responsibilities || '',
+    requiredSkills: Array.isArray(draft?.requiredSkills) ? draft.requiredSkills : [],
+    preferredSkills: Array.isArray(draft?.preferredSkills) ? draft.preferredSkills : []
+  };
+};
 
 const CreateVacancyPage = () => {
   const navigate = useNavigate();
@@ -302,7 +320,7 @@ const CreateVacancyPage = () => {
         subtitle={
           linkedRequest
             ? `Verify the AI-generated vacancy against the ${linkedRequest.department} Department Lead's brief, edit any fields, and submit for approval.`
-            : 'Use AI to draft a vacancy from a Department Lead brief or define role skills and responsibilities manually (FR01).'
+            : 'Use AI to draft a vacancy from a Department Lead brief or define role skills and responsibilities manually.'
         }
       />
 
@@ -348,6 +366,41 @@ const CreateVacancyPage = () => {
                 {generatingAI ? 'Regenerating...' : 'Regenerate with AI'}
               </button>
             )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-[#E4E4E4] bg-white px-3.5 py-2.5">
+              <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#747474]">
+                <MapPin className="h-3 w-3 text-[#E91D27]" /> Location
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#171717]">
+                {linkedRequest.location || 'Colombo / Hybrid'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E4E4E4] bg-white px-3.5 py-2.5">
+              <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#747474]">
+                <Briefcase className="h-3 w-3 text-[#E91D27]" /> Employment Type
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#171717]">
+                {linkedRequest.employmentType || 'Full-Time'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E4E4E4] bg-white px-3.5 py-2.5">
+              <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#747474]">
+                <Clock className="h-3 w-3 text-[#E91D27]" /> Min Experience
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#171717]">
+                {linkedRequest.experienceYears ?? 0}+ yrs
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E91D27]/25 bg-[#FFF5F5] px-3.5 py-2.5">
+              <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#E91D27]">
+                <DollarSign className="h-3 w-3 text-[#E91D27]" /> Salary Range
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#171717]">
+                {linkedRequest.salaryRange || 'Competitive'}
+              </p>
+            </div>
           </div>
 
           <div className="rounded-xl border border-[#E4E4E4] bg-white p-4">
@@ -458,24 +511,23 @@ const CreateVacancyPage = () => {
                 <label htmlFor="adhoc-department" className="mb-1.5 block text-xs font-semibold text-[#171717]">
                   Department *
                 </label>
-                <input
+                <select
                   id="adhoc-department"
-                  type="text"
-                  list="adhoc-department-suggestions"
                   className="input-field"
-                  placeholder="e.g., Engineering"
                   value={adhocDepartment}
                   onChange={(e) => {
                     setAdhocDepartment(e.target.value);
                     if (adhocError) setAdhocError('');
                   }}
                   disabled={generatingAI}
-                />
-                <datalist id="adhoc-department-suggestions">
+                >
+                  <option value="">Select a department...</option>
                   {DEPARTMENT_SUGGESTIONS.map((dept) => (
-                    <option key={dept} value={dept} />
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
                   ))}
-                </datalist>
+                </select>
               </div>
             </div>
 

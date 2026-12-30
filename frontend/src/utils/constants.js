@@ -13,13 +13,17 @@ export const ROLE_LABELS = {
 };
 
 export const DEPARTMENT_SUGGESTIONS = [
-  'Engineering',
-  'AI & Analytics',
-  'Design',
+  'Software Engineering',
+  'Data Science & AI',
+  'Performance Marketing & Growth',
+  'Creative Services & Design',
+  'Web Development',
+  'Technical Operations',
+  'Project Management',
   'Quality Assurance',
-  'Product',
-  'Operations',
-  'People & Talent'
+  'Information Technology',
+  'Finance & Operations',
+  'People & Culture'
 ];
 
 export const STATUS_COLORS = {

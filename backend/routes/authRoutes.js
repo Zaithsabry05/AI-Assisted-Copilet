@@ -8,15 +8,22 @@ const {
   updateProfile,
   forgotPassword,
   resetPassword,
+  getPasswordResetRequests,
+  completePasswordResetRequest,
+  rejectPasswordResetRequest,
+  deletePasswordResetRequest,
+  adminResetUserPassword,
   getUsers,
   updateStaffUser,
+  deleteUser,
   changePassword
 } = require('../controllers/authController');
 const {
   validateRegister,
   validateLogin,
   validateForgotPassword,
-  validateResetPassword
+  validateResetPassword,
+  validateAdminResetPassword
 } = require('../validators/authValidator');
 const { protect } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
@@ -34,5 +41,12 @@ router.put('/change-password', protect, changePassword);
 router.get('/users', protect, authorizeRoles('Admin'), getUsers);
 router.post('/users', protect, authorizeRoles('Admin'), validateRegister, createStaffUser);
 router.put('/users/:id', protect, authorizeRoles('Admin'), updateStaffUser);
+router.delete('/users/:id', protect, authorizeRoles('Admin'), deleteUser);
+router.post('/users/:id/reset-password', protect, authorizeRoles('Admin'), validateAdminResetPassword, adminResetUserPassword);
+
+router.get('/password-reset-requests', protect, authorizeRoles('Admin'), getPasswordResetRequests);
+router.post('/password-reset-requests/:id/complete', protect, authorizeRoles('Admin'), validateAdminResetPassword, completePasswordResetRequest);
+router.post('/password-reset-requests/:id/reject', protect, authorizeRoles('Admin'), rejectPasswordResetRequest);
+router.delete('/password-reset-requests/:id', protect, authorizeRoles('Admin'), deletePasswordResetRequest);
 
 module.exports = router;

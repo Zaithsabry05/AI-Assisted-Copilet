@@ -48,6 +48,7 @@ import DepartmentEditVacancyPage from '../pages/dept/DepartmentEditVacancyPage';
 // System Admin (Sprint 1)
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import UserManagementPage from '../pages/admin/UserManagementPage';
+import PasswordResetRequestsPage from '../pages/admin/PasswordResetRequestsPage';
 
 const AppRoutes = () => (
   <Routes>
@@ -138,6 +139,7 @@ const AppRoutes = () => (
     >
       <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
       <Route path="/admin/users" element={<UserManagementPage />} />
+      <Route path="/admin/password-resets" element={<PasswordResetRequestsPage />} />
     </Route>
 
     <Route path="*" element={<Navigate to="/" replace />} />

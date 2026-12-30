@@ -10,7 +10,7 @@
 // PB18: Compare candidate education and experience with vacancy requirements
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusCircle, Edit2, XCircle, Globe, RotateCcw, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Edit2, XCircle, Globe, RotateCcw, AlertTriangle, Trash2 } from 'lucide-react';
 import { vacancyAPI } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
 import PageHeader from '../../components/common/PageHeader';
@@ -18,6 +18,7 @@ import DataTable from '../../components/tables/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorAlert from '../../components/common/ErrorAlert';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 import { formatDate } from '../../utils/formatters';
 
 const VacancyManagementPage = () => {
@@ -26,6 +27,8 @@ const VacancyManagementPage = () => {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [deletingVacancy, setDeletingVacancy] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const { showToast } = useToast();
 
   const load = () => {
@@ -78,6 +81,26 @@ const VacancyManagementPage = () => {
       showToast(err.response?.data?.message || 'Unable to close vacancy', 'error');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingVacancy) return;
+    setDeletingBusy(true);
+    try {
+      const res = await vacancyAPI.permanentDelete(deletingVacancy._id);
+      const removedApps = res.data?.data?.deletedApplicationsCount || 0;
+      showToast(
+        removedApps > 0
+          ? `Deleted vacancy and ${removedApps} linked application${removedApps === 1 ? '' : 's'}`
+          : `Deleted vacancy "${deletingVacancy.title}"`
+      );
+      setDeletingVacancy(null);
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Unable to delete vacancy', 'error');
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -143,11 +166,19 @@ const VacancyManagementPage = () => {
               type="button"
               disabled={busyId === r._id}
               onClick={() => handleClose(r._id)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             >
               <XCircle className="h-3.5 w-3.5" /> Close
             </button>
           )}
+          <button
+            type="button"
+            disabled={busyId === r._id}
+            onClick={() => setDeletingVacancy(r)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </button>
         </div>
       )
     }
@@ -177,6 +208,21 @@ const VacancyManagementPage = () => {
       </div>
 
       {loading ? <LoadingSpinner /> : <DataTable columns={columns} data={filtered} emptyTitle="No vacancies found" />}
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingVacancy)}
+        title="Delete Vacancy Permanently"
+        description="This will permanently delete this vacancy along with any linked candidate applications and uploaded CV files. If it originated from a Department Lead hiring request, the request will be unlinked so it can be re-drafted."
+        itemLabel={
+          deletingVacancy
+            ? `${deletingVacancy.title} — ${deletingVacancy.department} (${deletingVacancy.status})`
+            : ''
+        }
+        confirmLabel="Delete Vacancy"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingVacancy(null)}
+      />
     </div>
   );
 };

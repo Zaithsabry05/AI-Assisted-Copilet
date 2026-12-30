@@ -51,7 +51,7 @@ const HRShortlistingPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="HR Shortlisting"
-        subtitle="FR05: Human HR review controls shortlisting, hold, and rejection decisions."
+        subtitle="Human HR review controls shortlisting, hold, and rejection decisions."
       />
       <ErrorAlert message={error} />
 

@@ -1,4 +1,5 @@
 require('dotenv').config();
+process.env.SMTP_HOST = ''; // Keep automated E2E tests in fast development-mock email mode (dotenv won't overwrite empty string)
 const assert = require('assert');
 const http = require('http');
 const fs = require('fs');
@@ -11,6 +12,7 @@ const VacancyRequest = require('../models/VacancyRequest');
 const Application = require('../models/Application');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
+const PasswordResetRequest = require('../models/PasswordResetRequest');
 
 const api = (server, method, urlPath, { token, body, isMultipart } = {}) =>
   new Promise((resolve, reject) => {
@@ -84,6 +86,8 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
   let createdAiVacancyId = null;
   let createdAppId = null;
   let createdStaffId = null;
+  let createdCandidateId = null;
+  let createdResetReqIds = [];
   let uploadedFilename = null;
 
   try {
@@ -93,10 +97,10 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       return r.body.data;
     };
 
-    const hrAuth = await login('hr@surgeglobal.demo');
+    const hrAuth = await login('hr@surge.global');
     const adminAuth = await login('admin@surgeglobal.demo');
-    const engLeadAuth = await login('eng.lead@surgeglobal.demo');
-    const designLeadAuth = await login('design.lead@surgeglobal.demo');
+    const engLeadAuth = await login('engineering.lead@surge.global');
+    const designLeadAuth = await login('design.lead@surge.global');
     const candAuth = await login('candidate@surgeglobal.demo');
 
     const hrToken = hrAuth.token;
@@ -201,7 +205,7 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       token: hrToken,
       body: {
         title: 'E2E Test Cloud Architect',
-        department: 'Engineering',
+        department: 'Software Engineering',
         responsibilities: 'Design resilient cloud systems',
         requiredSkills: ['AWS', 'Docker', 'Node.js'],
         preferredSkills: ['Kubernetes'],
@@ -212,17 +216,17 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     createdVacancyId = vRes.body.data._id;
     assert.strictEqual(vRes.body.data.status, 'Pending');
 
-    // DepartmentLead isolation: eng.lead sees ONLY Engineering even when trying ?department=Design
-    const engList = await api(server, 'GET', '/api/vacancies?department=Design', { token: engLeadToken });
+    // DepartmentLead isolation: engineering.lead sees ONLY Software Engineering even when trying ?department=Creative Services & Design
+    const engList = await api(server, 'GET', '/api/vacancies?department=Creative%20Services%20%26%20Design', { token: engLeadToken });
     assert.strictEqual(engList.status, 200);
     assert.ok(engList.body.data.length > 0);
-    assert.ok(engList.body.data.every((v) => v.department.trim().toLowerCase() === 'engineering'));
+    assert.ok(engList.body.data.every((v) => v.department.trim().toLowerCase() === 'software engineering'));
     assert.ok(engList.body.data.some((v) => v._id === createdVacancyId));
 
-    // design.lead CANNOT see Engineering vacancy in list or by ID, cannot edit or review it
-    const designList = await api(server, 'GET', '/api/vacancies?department=Engineering', { token: designLeadToken });
+    // design.lead CANNOT see Software Engineering vacancy in list or by ID, cannot edit or review it
+    const designList = await api(server, 'GET', '/api/vacancies?department=Software%20Engineering', { token: designLeadToken });
     assert.strictEqual(designList.status, 200);
-    assert.ok(designList.body.data.every((v) => v.department.trim().toLowerCase() === 'design'));
+    assert.ok(designList.body.data.every((v) => v.department.trim().toLowerCase() === 'creative services & design'));
     assert.ok(!designList.body.data.some((v) => v._id === createdVacancyId));
 
     const designGetById = await api(server, 'GET', `/api/vacancies/${createdVacancyId}`, { token: designLeadToken });
@@ -240,10 +244,10 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     });
     assert.strictEqual(designApprove.status, 403);
 
-    // eng.lead CANNOT change vacancy's department to Design
+    // engineering.lead CANNOT change vacancy's department to Creative Services & Design
     const changeDeptAttempt = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
       token: engLeadToken,
-      body: { department: 'Design' }
+      body: { department: 'Creative Services & Design' }
     });
     assert.strictEqual(changeDeptAttempt.status, 403);
 
@@ -404,8 +408,8 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       token: engLeadToken,
       body: {
         roleTitle: 'Cross Dept Attempt',
-        department: 'Design',
-        requirementDescription: 'Should be rejected because Engineering Lead cannot request for Design.'
+        department: 'Creative Services & Design',
+        requirementDescription: 'Should be rejected because Software Engineering Lead cannot request for Creative Services & Design.'
       }
     });
     assert.strictEqual(crossDeptReq.status, 403);
@@ -417,7 +421,7 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     });
     assert.strictEqual(shortReq.status, 400);
 
-    // eng.lead submits a realistic hiring requirement brief
+    // engineering.lead submits a realistic hiring requirement brief
     const createReqRes = await api(server, 'POST', '/api/vacancy-requests', {
       token: engLeadToken,
       body: {
@@ -431,16 +435,16 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     });
     assert.strictEqual(createReqRes.status, 201, JSON.stringify(createReqRes.body));
     createdReqId = createReqRes.body.data._id;
-    assert.strictEqual(createReqRes.body.data.department, 'Engineering');
+    assert.strictEqual(createReqRes.body.data.department, 'Software Engineering');
     assert.strictEqual(createReqRes.body.data.status, 'Submitted');
 
     // Department isolation on GET /api/vacancy-requests & GET /api/vacancy-requests/:id
-    const engReqs = await api(server, 'GET', '/api/vacancy-requests?department=Design', { token: engLeadToken });
+    const engReqs = await api(server, 'GET', '/api/vacancy-requests?department=Creative%20Services%20%26%20Design', { token: engLeadToken });
     assert.strictEqual(engReqs.status, 200);
-    assert.ok(engReqs.body.data.every((r) => r.department.trim().toLowerCase() === 'engineering'));
+    assert.ok(engReqs.body.data.every((r) => r.department.trim().toLowerCase() === 'software engineering'));
     assert.ok(engReqs.body.data.some((r) => r._id === createdReqId));
 
-    const designReqs = await api(server, 'GET', '/api/vacancy-requests?department=Engineering', { token: designLeadToken });
+    const designReqs = await api(server, 'GET', '/api/vacancy-requests?department=Software%20Engineering', { token: designLeadToken });
     assert.strictEqual(designReqs.status, 200);
     assert.ok(!designReqs.body.data.some((r) => r._id === createdReqId));
 
@@ -460,7 +464,10 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     assert.strictEqual(genRes.status, 200, JSON.stringify(genRes.body));
     const { request: updatedReq, draft } = genRes.body.data;
     assert.strictEqual(updatedReq.status, 'DraftGenerated');
-    assert.strictEqual(draft.department, 'Engineering');
+    assert.strictEqual(draft.department, 'Software Engineering');
+    assert.strictEqual(draft.salaryRange, '$3,600 - $4,900 / month');
+    assert.strictEqual(draft.location, 'Colombo / Hybrid');
+    assert.strictEqual(draft.employmentType, 'Full-Time');
     assert.ok(draft.description && draft.description.length > 20);
     assert.ok(draft.responsibilities && draft.responsibilities.length > 20);
     assert.ok(Array.isArray(draft.requiredSkills) && draft.requiredSkills.length > 0);
@@ -473,7 +480,7 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       token: hrToken,
       body: {
         title: draft.title,
-        department: 'Design',
+        department: 'Creative Services & Design',
         responsibilities: draft.responsibilities,
         requiredSkills: draft.requiredSkills,
         preferredSkills: draft.preferredSkills,
@@ -518,7 +525,7 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       token: hrToken,
       body: {
         title: 'Duplicate Attempt',
-        department: 'Engineering',
+        department: 'Software Engineering',
         responsibilities: 'Should fail with 409',
         requestId: createdReqId
       }
@@ -569,18 +576,235 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
       token: hrToken,
       body: {
         roleTitle: 'Frontend Performance Engineer',
-        department: 'Engineering',
+        department: 'Software Engineering',
         requirementDescription:
           'Need a React and TypeScript specialist with 3+ years experience to optimize web vitals and accessibility. Nice to have: Next.js, Playwright.'
       }
     });
     assert.strictEqual(adhocGenRes.status, 200, JSON.stringify(adhocGenRes.body));
-    assert.strictEqual(adhocGenRes.body.data.department, 'Engineering');
+    assert.strictEqual(adhocGenRes.body.data.department, 'Software Engineering');
     assert.ok(adhocGenRes.body.data.requiredSkills.length > 0);
 
-    console.log('Sprint 1 E2E verification (4-role RBAC, Dept Isolation, AI Vacancy Request Workflow, Reject/Resubmit, FR01-FR05, Admin User Mgmt) passed!');
+    // ------------------------------------------------------------------
+    // 5. Admin Candidate Management & Admin-Assisted Forgot Password Workflow
+    // ------------------------------------------------------------------
+    const candEmail = `e2e.cand.${Date.now()}@surgeglobal.demo`;
+    const createCandRes = await api(server, 'POST', '/api/auth/users', {
+      token: adminToken,
+      body: {
+        name: 'E2E Managed Candidate',
+        email: candEmail,
+        password: 'InitialCandPass1!',
+        role: 'Candidate',
+        phone: '+94771112233',
+        skills: ['React', 'TypeScript']
+      }
+    });
+    assert.strictEqual(createCandRes.status, 201, JSON.stringify(createCandRes.body));
+    createdCandidateId = createCandRes.body.data._id;
+    assert.strictEqual(createCandRes.body.data.role, 'Candidate');
+    assert.strictEqual(createCandRes.body.data.department, 'External');
+
+    const editCandRes = await api(server, 'PUT', `/api/auth/users/${createdCandidateId}`, {
+      token: adminToken,
+      body: {
+        name: 'E2E Managed Candidate Updated',
+        skills: 'React, TypeScript, Node.js',
+        bio: 'Updated by Admin'
+      }
+    });
+    assert.strictEqual(editCandRes.status, 200);
+    assert.strictEqual(editCandRes.body.data.bio, 'Updated by Admin');
+    assert.ok(editCandRes.body.data.skills.includes('Node.js'));
+
+    // Admin CANNOT set or send passwords for Candidate accounts (400)
+    const adminEditCandPwd = await api(server, 'PUT', `/api/auth/users/${createdCandidateId}`, {
+      token: adminToken,
+      body: { password: 'ShouldBeBlocked1!' }
+    });
+    assert.strictEqual(adminEditCandPwd.status, 400);
+
+    const adminResetCandDirect = await api(server, 'POST', `/api/auth/users/${createdCandidateId}/reset-password`, {
+      token: adminToken,
+      body: { newPassword: 'ShouldBeBlocked1!', sendEmail: true }
+    });
+    assert.strictEqual(adminResetCandDirect.status, 400);
+
+    // Candidate submits forgot-password request -> automatic self-service email link (NO Admin queue)
+    const candForgotRes = await api(server, 'POST', '/api/auth/forgot-password', {
+      body: { email: candEmail, reason: 'Locked out before interview' }
+    });
+    assert.strictEqual(candForgotRes.status, 200, JSON.stringify(candForgotRes.body));
+    assert.strictEqual(candForgotRes.body.data.mode, 'self-service-email');
+    assert.strictEqual(candForgotRes.body.data.sent, true);
+    assert.ok(candForgotRes.body.data.devResetToken, 'Expected devResetToken in mock mode');
+    assert.ok(candForgotRes.body.data.devResetUrl.includes('/reset-password?token='));
+
+    const candResetReqInAdminQueue = await PasswordResetRequest.findOne({ userId: createdCandidateId });
+    assert.strictEqual(candResetReqInAdminQueue, null, 'Candidate reset must NOT create an Admin PasswordResetRequest');
+
+    // Candidate sets their own new password via the emailed reset token
+    const candSelfResetRes = await api(server, 'POST', '/api/auth/reset-password', {
+      body: { token: candForgotRes.body.data.devResetToken, password: 'CandSelfReset2!' }
+    });
+    assert.strictEqual(candSelfResetRes.status, 200, JSON.stringify(candSelfResetRes.body));
+
+    // Old password fails (401), new self-selected password succeeds (200)
+    const oldCandLogin = await api(server, 'POST', '/api/auth/login', {
+      body: { email: candEmail, password: 'InitialCandPass1!' }
+    });
+    assert.strictEqual(oldCandLogin.status, 401);
+    await login(candEmail, 'CandSelfReset2!');
+
+    // Staff submits forgot-password request -> routed to Admin queue
+    const staffForgotRes = await api(server, 'POST', '/api/auth/forgot-password', {
+      body: { email: staffEmail, reason: 'Forgot work password' }
+    });
+    assert.strictEqual(staffForgotRes.status, 200, JSON.stringify(staffForgotRes.body));
+    assert.strictEqual(staffForgotRes.body.data.mode, 'admin-request');
+    assert.strictEqual(staffForgotRes.body.data.requested, true);
+    assert.strictEqual(staffForgotRes.body.data.status, 'Pending');
+    const staffResetReqId = staffForgotRes.body.data.requestId;
+    createdResetReqIds.push(staffResetReqId);
+
+    // Admin sees Staff pending request and received notification (no Candidate requests)
+    const pendingReqsRes = await api(server, 'GET', '/api/auth/password-reset-requests?status=Pending', {
+      token: adminToken
+    });
+    assert.strictEqual(pendingReqsRes.status, 200);
+    assert.ok(pendingReqsRes.body.data.some((r) => r._id === staffResetReqId));
+    assert.ok(pendingReqsRes.body.data.every((r) => r.userRole !== 'Candidate'));
+
+    const adminNotif = await Notification.findOne({
+      userId: adminAuth.user.id,
+      relatedEntityType: 'PasswordResetRequest',
+      relatedEntityId: staffResetReqId
+    });
+    assert.ok(adminNotif, 'Expected Admin notification to be created for staff password reset request');
+
+    // Admin completes Staff reset request with a new password
+    const completeResetRes = await api(server, 'POST', `/api/auth/password-reset-requests/${staffResetReqId}/complete`, {
+      token: adminToken,
+      body: { newPassword: 'AdminSetStaffPass2!', adminNotes: 'Verified internally' }
+    });
+    assert.strictEqual(completeResetRes.status, 200, JSON.stringify(completeResetRes.body));
+    assert.strictEqual(completeResetRes.body.data.request.status, 'Completed');
+    assert.strictEqual(completeResetRes.body.data.emailDelivery.sent, true);
+    await login(staffEmail, 'AdminSetStaffPass2!');
+
+    // Admin directly resets Staff password with auto-generation & email
+    const directResetRes = await api(server, 'POST', `/api/auth/users/${createdStaffId}/reset-password`, {
+      token: adminToken,
+      body: { generateRandom: true, sendEmail: true, adminNotes: 'Direct staff reset test' }
+    });
+    assert.strictEqual(directResetRes.status, 200, JSON.stringify(directResetRes.body));
+    assert.ok(directResetRes.body.data.generatedPassword && directResetRes.body.data.generatedPassword.length >= 6);
+    assert.strictEqual(directResetRes.body.data.emailDelivery.sent, true);
+    await login(staffEmail, directResetRes.body.data.generatedPassword);
+
+    // ------------------------------------------------------------------
+    // 6. Delete Functionality Verification (Requests, Applications, Vacancies, Reset Requests, Users)
+    // ------------------------------------------------------------------
+    // Deleting a VacancyCreated hiring request must fail (409)
+    const delLinkedReq = await api(server, 'DELETE', `/api/vacancy-requests/${createdReqId}`, { token: hrToken });
+    assert.strictEqual(delLinkedReq.status, 409);
+
+    // Create a disposable own-department hiring request -> cross-dept delete forbidden (403) -> own-dept delete succeeds (200)
+    const tempReqRes = await api(server, 'POST', '/api/vacancy-requests', {
+      token: engLeadToken,
+      body: {
+        roleTitle: 'E2E Disposable Request',
+        requirementDescription: 'Temporary hiring request to verify delete permissions and cleanup.'
+      }
+    });
+    assert.strictEqual(tempReqRes.status, 201);
+    const tempReqId = tempReqRes.body.data._id;
+
+    const crossDeptDelReq = await api(server, 'DELETE', `/api/vacancy-requests/${tempReqId}`, { token: designLeadToken });
+    assert.strictEqual(crossDeptDelReq.status, 403);
+
+    const ownDeptDelReq = await api(server, 'DELETE', `/api/vacancy-requests/${tempReqId}`, { token: engLeadToken });
+    assert.strictEqual(ownDeptDelReq.status, 200);
+    assert.strictEqual(await VacancyRequest.findById(tempReqId), null);
+
+    // Candidate withdraws own application (CV removed from disk)
+    const candWithdrawRes = await api(server, 'DELETE', `/api/applications/${createdAppId}`, { token: candToken });
+    assert.strictEqual(candWithdrawRes.status, 200, JSON.stringify(candWithdrawRes.body));
+    assert.strictEqual(await Application.findById(createdAppId), null);
+    if (uploadedFilename) {
+      const f = path.join(__dirname, '..', 'uploads', 'cvs', uploadedFilename);
+      assert.strictEqual(fs.existsSync(f), false, 'Expected withdrawn CV file to be removed from disk');
+      uploadedFilename = null;
+    }
+    createdAppId = null;
+
+    // HR deletes a candidate application (CV removed from disk)
+    const pdfBuf2 = await createTestPDFBuffer('Disposable HR delete test CV with AWS and Node.js.');
+    const mp2 = buildMultipartCV(
+      { vacancyId: createdAiVacancyId, candidateName: 'E2E HR Delete Cand', candidateEmail: candEmail },
+      'cv',
+      'e2e-hr-del.pdf',
+      pdfBuf2,
+      'application/pdf'
+    );
+    const sub2 = await api(server, 'POST', '/api/applications', {
+      token: candToken,
+      body: mp2.payload,
+      isMultipart: mp2
+    });
+    assert.strictEqual(sub2.status, 201, JSON.stringify(sub2.body));
+    const app2Id = sub2.body.data._id;
+    const app2File = path.basename(sub2.body.data.cvFileUrl);
+    const hrDelApp = await api(server, 'DELETE', `/api/applications/${app2Id}`, { token: hrToken });
+    assert.strictEqual(hrDelApp.status, 200);
+    assert.strictEqual(await Application.findById(app2Id), null);
+    assert.strictEqual(fs.existsSync(path.join(__dirname, '..', 'uploads', 'cvs', app2File)), false);
+
+    // HR permanently deletes AI vacancy -> removes vacancy & unlinks originating VacancyRequest
+    const permDelVac = await api(server, 'DELETE', `/api/vacancies/${createdAiVacancyId}/permanent`, { token: hrToken });
+    assert.strictEqual(permDelVac.status, 200, JSON.stringify(permDelVac.body));
+    assert.strictEqual(await Vacancy.findById(createdAiVacancyId), null);
+    createdAiVacancyId = null;
+    const unlinkedReq = await VacancyRequest.findById(createdReqId);
+    assert.ok(unlinkedReq && unlinkedReq.vacancyId === null && unlinkedReq.status === 'DraftGenerated');
+
+    // Now HR can delete the unlinked hiring request
+    const delUnlinkedReq = await api(server, 'DELETE', `/api/vacancy-requests/${createdReqId}`, { token: hrToken });
+    assert.strictEqual(delUnlinkedReq.status, 200);
+    createdReqId = null;
+
+    // Admin cannot delete themselves (400)
+    const adminSelfDel = await api(server, 'DELETE', `/api/auth/users/${adminAuth.user.id}`, { token: adminToken });
+    assert.strictEqual(adminSelfDel.status, 400);
+
+    // Admin deletes processed password reset request (200)
+    const delResetRes = await api(server, 'DELETE', `/api/auth/password-reset-requests/${staffResetReqId}`, { token: adminToken });
+    assert.strictEqual(delResetRes.status, 200);
+    assert.strictEqual(await PasswordResetRequest.findById(staffResetReqId), null);
+    createdResetReqIds = [];
+
+    // Admin deletes test Candidate & Staff user accounts (200)
+    const delCandUser = await api(server, 'DELETE', `/api/auth/users/${createdCandidateId}`, { token: adminToken });
+    assert.strictEqual(delCandUser.status, 200);
+    assert.strictEqual(await User.findById(createdCandidateId), null);
+    createdCandidateId = null;
+
+    const delStaffUser = await api(server, 'DELETE', `/api/auth/users/${createdStaffId}`, { token: adminToken });
+    assert.strictEqual(delStaffUser.status, 200);
+    assert.strictEqual(await User.findById(createdStaffId), null);
+    createdStaffId = null;
+
+    console.log('Sprint 1 E2E verification (4-role RBAC, Dept Isolation, AI Vacancy Request Workflow, Reject/Resubmit, FR01-FR05, Admin User & Candidate Mgmt, Candidate Self-Service & Staff Admin Password Reset, Delete Flows) passed!');
   } finally {
     // Cleanup E2E test records
+    if (createdResetReqIds.length > 0) {
+      await Notification.deleteMany({ relatedEntityId: { $in: createdResetReqIds } });
+      await PasswordResetRequest.deleteMany({ _id: { $in: createdResetReqIds } });
+    }
+    if (createdCandidateId) {
+      await Notification.deleteMany({ relatedEntityId: createdCandidateId });
+      await User.findByIdAndDelete(createdCandidateId);
+    }
     if (createdStaffId) {
       await User.findByIdAndDelete(createdStaffId);
     }

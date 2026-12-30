@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const VacancyRequest = require('../models/VacancyRequest');
+const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { createNotification } = require('../services/notificationService');
@@ -26,7 +27,7 @@ const notifyActiveHR = async (request, leadUser) => {
         userId: hr._id,
         recipientEmail: hr.email,
         title: 'New Department Hiring Request',
-        message: `${leadUser?.name || 'Department Lead'} (${request.department}) submitted a hiring requirement brief for "${request.roleTitle}".`,
+        message: `${leadUser?.name || 'Department Lead'} (${request.department}) submitted a hiring request for "${request.roleTitle}" — Location: ${request.location}, Type: ${request.employmentType}, Min Exp: ${request.experienceYears}+ yrs, Salary: ${request.salaryRange}.`,
         type: 'ALERT',
         relatedEntityType: 'VacancyRequest',
         relatedEntityId: request._id.toString()
@@ -109,7 +110,14 @@ const createVacancyRequest = asyncHandler(async (req, res) => {
     performedBy: req.user?.email || req.user?.id || 'System',
     userRole: req.user?.role || '',
     ipAddress: req.ip,
-    details: { roleTitle: request.roleTitle, department: request.department }
+    details: {
+      roleTitle: request.roleTitle,
+      department: request.department,
+      location: request.location,
+      employmentType: request.employmentType,
+      experienceYears: request.experienceYears,
+      salaryRange: request.salaryRange
+    }
   });
 
   await notifyActiveHR(request, req.user);
@@ -232,9 +240,57 @@ const generateDraftForRequest = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { request, draft }, 'AI vacancy draft generated successfully');
 });
 
+// DELETE /api/vacancy-requests/:id (DepartmentLead own-dept or HR)
+const deleteVacancyRequest = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return ApiResponse.error(res, 'Invalid vacancy request ID', 400);
+  }
+
+  const request = await VacancyRequest.findById(req.params.id);
+  if (!request) {
+    return ApiResponse.error(res, 'Vacancy request not found', 404);
+  }
+
+  if (req.user.role === 'DepartmentLead' && !isSameDepartment(request.department, req.user.department)) {
+    return ApiResponse.error(res, 'You are only authorised to delete hiring requests in your assigned department', 403);
+  }
+
+  if (request.status === 'VacancyCreated') {
+    return ApiResponse.error(
+      res,
+      'Cannot delete a hiring request that already has a linked vacancy. Delete the vacancy first.',
+      409
+    );
+  }
+
+  await Notification.deleteMany({
+    relatedEntityType: 'VacancyRequest',
+    relatedEntityId: request._id.toString()
+  });
+
+  await VacancyRequest.findByIdAndDelete(request._id);
+
+  await AuditLog.create({
+    action: 'DELETE_VACANCY_REQUEST',
+    entityType: 'VacancyRequest',
+    entityId: request._id.toString(),
+    performedBy: req.user?.email || req.user?.id || 'System',
+    userRole: req.user?.role || '',
+    ipAddress: req.ip,
+    details: {
+      roleTitle: request.roleTitle,
+      department: request.department,
+      status: request.status
+    }
+  });
+
+  return ApiResponse.success(res, { id: request._id }, 'Hiring request deleted successfully');
+});
+
 module.exports = {
   createVacancyRequest,
   getVacancyRequests,
   getVacancyRequestById,
-  generateDraftForRequest
+  generateDraftForRequest,
+  deleteVacancyRequest
 };

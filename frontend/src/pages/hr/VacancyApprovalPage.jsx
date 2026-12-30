@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Globe, RotateCcw, Edit2, AlertTriangle, Clock, CheckCircle2, Building2 } from 'lucide-react';
+import { Globe, RotateCcw, Edit2, AlertTriangle, Clock, CheckCircle2, Building2, Trash2 } from 'lucide-react';
 import { vacancyAPI } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
 import PageHeader from '../../components/common/PageHeader';
@@ -8,6 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorAlert from '../../components/common/ErrorAlert';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 
 const STATUS_FILTERS = ['All', 'Pending', 'Rejected', 'Approved', 'Published', 'Closed'];
 
@@ -18,6 +19,8 @@ const VacancyApprovalPage = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
+  const [deletingVacancy, setDeletingVacancy] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -46,6 +49,26 @@ const VacancyApprovalPage = () => {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deletingVacancy) return;
+    setDeletingBusy(true);
+    try {
+      const res = await vacancyAPI.permanentDelete(deletingVacancy._id);
+      const removedApps = res.data?.data?.deletedApplicationsCount || 0;
+      showToast(
+        removedApps > 0
+          ? `Deleted vacancy and ${removedApps} linked application${removedApps === 1 ? '' : 's'}`
+          : `Deleted vacancy "${deletingVacancy.title}"`
+      );
+      setDeletingVacancy(null);
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Unable to delete vacancy', 'error');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
   if (loading) return <LoadingSpinner label="Loading approval & publishing queue..." />;
 
   const filtered =
@@ -58,7 +81,7 @@ const VacancyApprovalPage = () => {
     <div className="space-y-6">
       <PageHeader
         title="Approval Status & Publishing"
-        subtitle="FR02: Track Department Lead review decisions, address rejection feedback, resubmit revisions, and publish approved roles to Careers."
+        subtitle="Track Department Lead review decisions, address rejection feedback, resubmit revisions, and publish approved roles to Careers."
       />
       <ErrorAlert message={error} />
 
@@ -199,11 +222,35 @@ const VacancyApprovalPage = () => {
                     <Globe className="h-4 w-4" /> Live on public Careers portal
                   </span>
                 )}
+
+                <button
+                  type="button"
+                  disabled={busyId === v._id}
+                  onClick={() => setDeletingVacancy(v)}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#E91D27] transition hover:bg-[#E91D27] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingVacancy)}
+        title="Delete Vacancy Permanently"
+        description="This will permanently delete this vacancy along with any linked candidate applications and uploaded CV files. Any originating hiring request will be unlinked."
+        itemLabel={
+          deletingVacancy
+            ? `${deletingVacancy.title} — ${deletingVacancy.department} (${deletingVacancy.status})`
+            : ''
+        }
+        confirmLabel="Delete Vacancy"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingVacancy(null)}
+      />
     </div>
   );
 };

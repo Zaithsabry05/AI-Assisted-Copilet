@@ -12,9 +12,13 @@
 // PB16: Anonymise configured personal identifiers in screening view
 // PB17: Analyse candidate skills explicitly stated in parsed CV
 // PB18: Compare candidate education and experience with vacancy requirements
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const Vacancy = require('../models/Vacancy');
 const VacancyRequest = require('../models/VacancyRequest');
+const Application = require('../models/Application');
+const Notification = require('../models/Notification');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { createNotification } = require('../services/notificationService');
@@ -516,6 +520,78 @@ const deleteVacancy = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, vacancy, 'Vacancy closed');
 });
 
+const permanentDeleteVacancy = asyncHandler(async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return ApiResponse.error(res, 'Invalid vacancy ID', 400);
+  }
+
+  const vacancy = await Vacancy.findById(req.params.id);
+  if (!vacancy) return ApiResponse.error(res, 'Vacancy not found', 404);
+
+  // Unlink any originating VacancyRequest and restore its status
+  const reqQuery = vacancy.requestId
+    ? { $or: [{ vacancyId: vacancy._id }, { _id: vacancy.requestId }] }
+    : { vacancyId: vacancy._id };
+  const linkedRequests = await VacancyRequest.find(reqQuery);
+  for (const reqDoc of linkedRequests) {
+    reqDoc.vacancyId = null;
+    reqDoc.status = reqDoc.aiDraft ? 'DraftGenerated' : 'Submitted';
+    await reqDoc.save();
+  }
+
+  // Delete associated applications, CV files, and notifications
+  const apps = await Application.find({ vacancyId: vacancy._id }).select('_id cvFileUrl');
+  const appIds = apps.map((a) => a._id.toString());
+  for (const app of apps) {
+    const safeFilename = path.basename(app.cvFileUrl || '');
+    if (safeFilename) {
+      const resolvedPath = path.join(__dirname, '..', 'uploads', 'cvs', safeFilename);
+      if (fs.existsSync(resolvedPath)) {
+        try {
+          fs.unlinkSync(resolvedPath);
+        } catch {
+          // Ignore file cleanup errors
+        }
+      }
+    }
+  }
+  if (appIds.length > 0) {
+    await Notification.deleteMany({
+      relatedEntityType: 'Application',
+      relatedEntityId: { $in: appIds }
+    });
+  }
+  const appDel = await Application.deleteMany({ vacancyId: vacancy._id });
+
+  await Notification.deleteMany({
+    relatedEntityType: 'Vacancy',
+    relatedEntityId: vacancy._id.toString()
+  });
+
+  await Vacancy.findByIdAndDelete(vacancy._id);
+
+  await AuditLog.create({
+    action: 'DELETE_VACANCY_PERMANENT',
+    entityType: 'Vacancy',
+    entityId: vacancy._id.toString(),
+    performedBy: req.user?.email || req.user?.id,
+    userRole: req.user?.role,
+    ipAddress: req.ip,
+    details: {
+      title: vacancy.title,
+      department: vacancy.department,
+      status: vacancy.status,
+      deletedApplicationsCount: appDel.deletedCount || 0
+    }
+  });
+
+  return ApiResponse.success(
+    res,
+    { id: vacancy._id, deletedApplicationsCount: appDel.deletedCount || 0 },
+    'Vacancy permanently deleted'
+  );
+});
+
 module.exports = {
   generateVacancyAI,
   createVacancy,
@@ -523,5 +599,6 @@ module.exports = {
   getVacancyById,
   updateVacancy,
   updateVacancyStatus,
-  deleteVacancy
+  deleteVacancy,
+  permanentDeleteVacancy
 };

@@ -12,7 +12,8 @@ import {
   Sparkles,
   CheckCircle2,
   ArrowRight,
-  FileText
+  FileText,
+  Trash2
 } from 'lucide-react';
 import { vacancyRequestAPI } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -22,6 +23,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorAlert from '../../components/common/ErrorAlert';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 import { formatDate } from '../../utils/formatters';
 
 const STATUS_FILTERS = ['All', 'Submitted', 'DraftGenerated', 'VacancyCreated'];
@@ -48,6 +50,8 @@ const DepartmentRequestsPage = () => {
   const [form, setForm] = useState(INITIAL_FORM);
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [deletingReq, setDeletingReq] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   const loadRequests = useCallback(() => {
     setLoading(true);
@@ -118,6 +122,21 @@ const DepartmentRequestsPage = () => {
       showToast(msg, 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingReq) return;
+    setDeletingBusy(true);
+    try {
+      await vacancyRequestAPI.delete(deletingReq._id);
+      showToast(`Deleted hiring request "${deletingReq.roleTitle}"`);
+      setRequests((prev) => prev.filter((r) => r._id !== deletingReq._id));
+      setDeletingReq(null);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete hiring request', 'error');
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -415,10 +434,18 @@ const DepartmentRequestsPage = () => {
                     </p>
                   )}
 
-                  {req.status === 'VacancyCreated' && (
+                  {req.status === 'VacancyCreated' ? (
                     <Link to="/dept/vacancies" className="btn-secondary px-3.5 py-2 text-xs">
                       Review Vacancy <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setDeletingReq(req)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#E91D27] transition hover:bg-[#E91D27] hover:text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </button>
                   )}
                 </div>
               </div>
@@ -426,6 +453,19 @@ const DepartmentRequestsPage = () => {
           </div>
         )}
       </div>
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingReq)}
+        title="Delete Hiring Request"
+        description="This will permanently remove this hiring requirement brief from both your department and HR's queue. This action cannot be undone."
+        itemLabel={
+          deletingReq ? `${deletingReq.roleTitle} — ${deletingReq.department} (${deletingReq.status})` : ''
+        }
+        confirmLabel="Delete Request"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingReq(null)}
+      />
     </div>
   );
 };

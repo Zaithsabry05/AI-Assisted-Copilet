@@ -8,7 +8,8 @@ const {
   getMyApplications,
   getApplicationById,
   downloadApplicationCV,
-  updateApplicationStatus
+  updateApplicationStatus,
+  deleteApplication
 } = require('../controllers/applicationController');
 const { uploadSingleCV } = require('../middleware/uploadMiddleware');
 const { validateApplication, validateApplicationStatus } = require('../validators/applicationValidator');
@@ -22,5 +23,6 @@ router.get('/', protect, authorizeRoles('HR'), getApplications);
 router.get('/:id', protect, authorizeRoles('HR', 'Candidate'), getApplicationById);
 router.get('/:id/cv', protect, authorizeRoles('HR', 'Candidate'), downloadApplicationCV);
 router.put('/:id/status', protect, authorizeRoles('HR'), validateApplicationStatus, updateApplicationStatus);
+router.delete('/:id', protect, authorizeRoles('HR', 'Candidate'), deleteApplication);
 
 module.exports = router;

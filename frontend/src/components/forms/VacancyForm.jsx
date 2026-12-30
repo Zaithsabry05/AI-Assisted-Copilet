@@ -79,6 +79,15 @@ const VacancyForm = ({
     }
   });
 
+  const departmentOptions = Array.from(
+    new Set([
+      ...(initialValues.department && String(initialValues.department).trim()
+        ? [String(initialValues.department).trim()]
+        : []),
+      ...DEPARTMENT_SUGGESTIONS
+    ])
+  );
+
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="card space-y-5 p-6">
       <div className="grid gap-5 md:grid-cols-2">
@@ -106,24 +115,31 @@ const VacancyForm = ({
               </span>
             )}
           </label>
-          <input
-            id="vacancy-department"
-            list={lockDepartment ? undefined : 'vacancy-department-suggestions'}
-            readOnly={lockDepartment}
-            disabled={lockDepartment || disabled}
-            className={`input-field ${lockDepartment ? 'cursor-not-allowed bg-[#F2F2F2] text-[#747474]' : ''}`}
-            placeholder="e.g., Engineering"
-            {...register('department', {
-              required: lockDepartment ? false : 'Department is required',
-              validate: (v) => (lockDepartment ? true : String(v || '').trim().length > 0 || 'Department is required')
-            })}
-          />
-          {!lockDepartment && (
-            <datalist id="vacancy-department-suggestions">
-              {DEPARTMENT_SUGGESTIONS.map((dept) => (
-                <option key={dept} value={dept} />
+          {lockDepartment ? (
+            <input
+              id="vacancy-department"
+              readOnly
+              disabled
+              className="input-field cursor-not-allowed bg-[#F2F2F2] text-[#747474]"
+              {...register('department')}
+            />
+          ) : (
+            <select
+              id="vacancy-department"
+              disabled={disabled}
+              className="input-field"
+              {...register('department', {
+                required: 'Department is required',
+                validate: (v) => String(v || '').trim().length > 0 || 'Department is required'
+              })}
+            >
+              <option value="">Select a department...</option>
+              {departmentOptions.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
               ))}
-            </datalist>
+            </select>
           )}
           {lockDepartment && (
             <p className="mt-1 text-xs text-[#747474]">

@@ -27,7 +27,8 @@ export const DASHBOARD_NAVIGATION = {
   ],
   Admin: [
     { label: 'Admin Dashboard', path: '/admin/dashboard', icon: 'LayoutDashboard' },
-    { label: 'Employee Accounts', path: '/admin/users', icon: 'Users' },
+    { label: 'User Accounts', path: '/admin/users', icon: 'Users' },
+    { label: 'Password Resets', path: '/admin/password-resets', icon: 'KeyRound' },
     { label: 'Account Security', path: '/account/security', icon: 'ShieldCheck' }
   ]
 };

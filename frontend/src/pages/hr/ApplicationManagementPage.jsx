@@ -1,16 +1,19 @@
 // PB14: Associate candidate application with selected vacancy
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, ShieldAlert } from 'lucide-react';
+import { Eye, ShieldAlert, Trash2 } from 'lucide-react';
 import { applicationAPI, vacancyAPI } from '../../services/api';
+import { useToast } from '../../hooks/useToast';
 import PageHeader from '../../components/common/PageHeader';
 import DataTable from '../../components/tables/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorAlert from '../../components/common/ErrorAlert';
+import ConfirmDeleteModal from '../../components/common/ConfirmDeleteModal';
 import { formatDate, getScoreBadgeClass } from '../../utils/formatters';
 
 const ApplicationManagementPage = () => {
+  const { showToast } = useToast();
   const [apps, setApps] = useState([]);
   const [vacancies, setVacancies] = useState([]);
   const [vacancyFilter, setVacancyFilter] = useState('');
@@ -18,6 +21,23 @@ const ApplicationManagementPage = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deletingApp, setDeletingApp] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deletingApp) return;
+    setDeletingBusy(true);
+    try {
+      await applicationAPI.delete(deletingApp._id);
+      showToast(`Deleted application from ${deletingApp.candidateName}`);
+      setApps((prev) => prev.filter((a) => a._id !== deletingApp._id));
+      setDeletingApp(null);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete application', 'error');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -87,11 +107,20 @@ const ApplicationManagementPage = () => {
     { key: 'createdAt', header: 'Applied', render: (r) => formatDate(r.createdAt) },
     {
       key: 'action',
-      header: 'Review',
+      header: 'Actions',
       render: (r) => (
-        <Link to={`/hr/candidates/${r._id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:underline">
-          <Eye className="h-3.5 w-3.5" /> Inspect
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to={`/hr/candidates/${r._id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] hover:text-[#E91D27] hover:underline">
+            <Eye className="h-3.5 w-3.5" /> Inspect
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDeletingApp(r)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:underline"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </button>
+        </div>
       )
     }
   ];
@@ -128,6 +157,21 @@ const ApplicationManagementPage = () => {
       </div>
 
       {loading ? <LoadingSpinner /> : <DataTable columns={columns} data={filtered} emptyTitle="No applications found" />}
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingApp)}
+        title="Delete Application"
+        description="This will permanently delete this candidate application and remove their uploaded CV file from storage. This action cannot be undone."
+        itemLabel={
+          deletingApp
+            ? `${deletingApp.candidateName} (${deletingApp.candidateEmail}) — ${deletingApp.vacancyId?.title || 'Vacancy'}`
+            : ''
+        }
+        confirmLabel="Delete Application"
+        loading={deletingBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingApp(null)}
+      />
     </div>
   );
 };

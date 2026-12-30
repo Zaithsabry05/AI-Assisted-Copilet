@@ -61,8 +61,8 @@ const HomePage = () => {
     },
     {
       icon: BarChart3,
-      title: 'Screening Dashboard',
-      desc: 'View ranked candidate matches, explainable scores, and shortlist manually.'
+      title: 'Transparent Application Tracking',
+      desc: 'Follow every stage of your application with clear status updates and timely feedback.'
     }
   ];
 
@@ -89,7 +89,7 @@ const HomePage = () => {
               Hire Faster with <span className="text-gradient-hero">Ethical, Transparent</span> AI
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#E4E4E4] sm:text-lg">
-              Unify requisition approvals and privacy-first CV screening in one secure workspace.
+              Explore open career opportunities with fair, privacy-first evaluation and real-time application tracking.
             </p>
             <div className="mt-9 flex flex-wrap gap-4">
               <Link to="/careers" className="btn-primary px-7 py-3.5 text-base">
@@ -167,7 +167,7 @@ const HomePage = () => {
             <span className="text-xs font-bold uppercase tracking-widest text-[#E91D27]">Platform Capabilities</span>
             <h2 className="mt-1 text-3xl font-bold text-[#000000]">Built for Enterprise Recruitment</h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-[#747474]">
-              Vacancy requisition, approval, AI-powered CV screening, and manual shortlisting with full auditability.
+              Fair, transparent, and privacy-first hiring designed to give every applicant an equal opportunity.
             </p>
           </div>
         </RevealOnScroll>
