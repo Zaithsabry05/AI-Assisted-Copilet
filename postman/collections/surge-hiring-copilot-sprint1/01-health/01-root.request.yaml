@@ -1,0 +1,17 @@
+$kind: http-request
+name: 'Root Status'
+method: GET
+url: '{{baseUrl}}/'
+order: 1000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Root returns success and aiMode', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.aiMode).to.be.a('string').and.not.empty;
+      });

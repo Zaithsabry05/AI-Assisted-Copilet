@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'Get Users Admin'
+method: GET
+url: '{{baseUrl}}/api/auth/users'
+order: 15000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Returns users array without passwords', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data).to.be.an('array').and.not.empty;
+        pm.expect(body.data.every(u => u.password === undefined)).to.eql(true);
+      });

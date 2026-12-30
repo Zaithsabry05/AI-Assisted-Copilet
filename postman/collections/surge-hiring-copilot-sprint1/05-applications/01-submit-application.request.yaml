@@ -1,0 +1,46 @@
+$kind: http-request
+name: 'Submit Application with CV'
+method: POST
+url: '{{baseUrl}}/api/applications'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+body:
+  type: formdata
+  content:
+    - key: vacancyId
+      type: text
+      value: '{{vacancyId}}'
+    - key: candidateName
+      type: text
+      value: 'Postman Test Candidate'
+    - key: candidateEmail
+      type: text
+      value: '{{tempCandEmail}}'
+    - key: phone
+      type: text
+      value: '+94 77 123 9999'
+    - key: coverLetter
+      type: text
+      value: 'Applying via Postman API test suite.'
+    - key: cv
+      type: file
+      src: postman/fixtures/sample_cv.pdf
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Application screened with valid score and no rawText leak', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.status).to.eql('Screened');
+        pm.expect(body.data.aiScore).to.be.a('number').within(0, 100);
+        pm.expect(body.data.rawText).to.be.undefined;
+      });
+      if (body.data && body.data._id) {
+        pm.collectionVariables.set('applicationId', body.data._id);
+      }

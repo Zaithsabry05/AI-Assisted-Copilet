@@ -51,28 +51,28 @@ const CandidateProfilePage = () => {
       <form onSubmit={handleSubmit} className="card space-y-5 p-6">
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Full Name</label>
-            <input required className="input-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <label htmlFor="candidate-name" className="mb-1 block text-sm font-semibold text-[#171717]">Full Name</label>
+            <input id="candidate-name" required className="input-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Email Address</label>
-            <input disabled className="input-field opacity-60" value={user?.email || ''} />
+            <label htmlFor="candidate-email" className="mb-1 block text-sm font-semibold text-[#171717]">Email Address</label>
+            <input id="candidate-email" disabled className="input-field opacity-60" value={user?.email || ''} />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-semibold text-[#171717]">Phone Number</label>
-          <input className="input-field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <label htmlFor="candidate-phone" className="mb-1 block text-sm font-semibold text-[#171717]">Phone Number</label>
+          <input id="candidate-phone" className="input-field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-semibold text-[#171717]">Skills (comma-separated)</label>
-          <input className="input-field" placeholder="React, Node.js, MongoDB" value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
+          <label htmlFor="candidate-skills" className="mb-1 block text-sm font-semibold text-[#171717]">Skills (comma-separated)</label>
+          <input id="candidate-skills" className="input-field" placeholder="React, Node.js, MongoDB" value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} />
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-semibold text-[#171717]">Professional Summary</label>
-          <textarea rows={4} className="input-field" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
+          <label htmlFor="candidate-bio" className="mb-1 block text-sm font-semibold text-[#171717]">Professional Summary</label>
+          <textarea id="candidate-bio" rows={4} className="input-field" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
         </div>
 
         <div className="flex justify-end">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles, RefreshCw, ShieldAlert } from 'lucide-react';
 import { screeningAPI, vacancyAPI } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
@@ -6,6 +6,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import ErrorAlert from '../../components/common/ErrorAlert';
 import { getScoreBadgeClass } from '../../utils/formatters';
 
 const AIScreeningPage = () => {
@@ -14,28 +15,55 @@ const AIScreeningPage = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
+  const [rescreeningId, setRescreeningId] = useState(null);
+  const [error, setError] = useState('');
+  const requestIdRef = useRef(0);
   const { showToast } = useToast();
 
   useEffect(() => {
-    vacancyAPI.list().then((res) => {
-      const list = res.data?.data || [];
-      setVacancies(list);
-      if (list.length > 0) setSelectedVacancy(list[0]._id);
-    });
+    let cancelled = false;
+    vacancyAPI
+      .list()
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data?.data || [];
+        setVacancies(list);
+        if (list.length > 0) setSelectedVacancy(list[0]._id);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Failed to load vacancies.');
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const loadRanked = (vid) => {
+  const loadRanked = useCallback((vid) => {
     if (!vid) return;
+    const reqId = ++requestIdRef.current;
     setLoading(true);
+    setError('');
     screeningAPI
       .getRankedByVacancy(vid)
-      .then((res) => setData(res.data?.data))
-      .finally(() => setLoading(false));
-  };
+      .then((res) => {
+        if (requestIdRef.current === reqId) setData(res.data?.data);
+      })
+      .catch((err) => {
+        if (requestIdRef.current === reqId) {
+          setError(err.response?.data?.message || 'Failed to load AI screening rankings.');
+        }
+      })
+      .finally(() => {
+        if (requestIdRef.current === reqId) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     if (selectedVacancy) loadRanked(selectedVacancy);
-  }, [selectedVacancy]);
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [selectedVacancy, loadRanked]);
 
   const handleBatchScreen = async () => {
     if (!selectedVacancy) return;
@@ -44,20 +72,23 @@ const AIScreeningPage = () => {
       await screeningAPI.batchScreen(selectedVacancy);
       showToast('Batch AI CV screening completed');
       loadRanked(selectedVacancy);
-    } catch {
-      showToast('Batch screening failed', 'error');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Batch screening failed', 'error');
     } finally {
       setBatchRunning(false);
     }
   };
 
   const handleRescreen = async (appId) => {
+    setRescreeningId(appId);
     try {
       await screeningAPI.rescreen(appId);
       showToast('Candidate re-screened');
       loadRanked(selectedVacancy);
-    } catch {
-      showToast('Re-screen failed', 'error');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Re-screen failed', 'error');
+    } finally {
+      setRescreeningId(null);
     }
   };
 
@@ -73,10 +104,12 @@ const AIScreeningPage = () => {
         }
       />
 
+      <ErrorAlert message={error} />
+
       <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
-        <div className="flex items-center gap-3">
-          <label className="text-sm font-semibold text-[#171717]">Select Vacancy:</label>
-          <select className="input-field w-72" value={selectedVacancy} onChange={(e) => setSelectedVacancy(e.target.value)}>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <label htmlFor="screening-vacancy-select" className="text-sm font-semibold text-[#171717]">Select Vacancy:</label>
+          <select id="screening-vacancy-select" className="input-field w-full sm:w-72" value={selectedVacancy} onChange={(e) => setSelectedVacancy(e.target.value)}>
             {vacancies.map((v) => (
               <option key={v._id} value={v._id}>
                 {v.title} ({v.department})
@@ -86,11 +119,13 @@ const AIScreeningPage = () => {
         </div>
         <span className="rounded-full bg-[#F4F4F4] px-3 py-1 text-xs font-semibold text-[#171717]">
           AI Engine:{' '}
-          {data?.aiMode === 'gemini'
-            ? 'Gemini AI'
-            : data?.aiMode === 'openai'
-              ? 'OpenAI API'
-              : 'Development Mock (Rule-Based)'}
+          {!data
+            ? '—'
+            : data.aiMode === 'gemini'
+              ? 'Gemini AI'
+              : data.aiMode === 'openai'
+                ? 'OpenAI API'
+                : 'Development Mock (Rule-Based)'}
         </span>
       </div>
 
@@ -103,15 +138,15 @@ const AIScreeningPage = () => {
           {data.rankedCandidates.map((c, index) => (
             <div key={c._id} className="card card-3d-hover p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex-1 min-w-[260px]">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#171717] text-xs font-bold text-white">
                       #{index + 1}
                     </span>
                     <h3 className="text-base font-bold text-[#171717]">{c.candidateName}</h3>
                     <StatusBadge status={c.status} />
-                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${getScoreBadgeClass(c.aiScore)}`}>
-                      Score: {c.aiScore}%
+                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${getScoreBadgeClass(c.aiScore ?? 0)}`}>
+                      Score: {c.aiScore ?? 0}%
                     </span>
                     {c.isMock && (
                       <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Mock Mode</span>
@@ -156,8 +191,14 @@ const AIScreeningPage = () => {
                   )}
                 </div>
 
-                <button onClick={() => handleRescreen(c._id)} className="btn-secondary">
-                  <RefreshCw className="h-4 w-4" /> Re-Screen
+                <button
+                  type="button"
+                  disabled={batchRunning || rescreeningId === c._id}
+                  onClick={() => handleRescreen(c._id)}
+                  className="btn-secondary"
+                >
+                  <RefreshCw className={`h-4 w-4 ${rescreeningId === c._id ? 'animate-spin' : ''}`} />
+                  {rescreeningId === c._id ? 'Re-Screening...' : 'Re-Screen'}
                 </button>
               </div>
             </div>

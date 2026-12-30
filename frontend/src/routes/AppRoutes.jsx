@@ -28,6 +28,7 @@ import ApplicationTrackingPage from '../pages/candidate/ApplicationTrackingPage'
 
 // HR (Sprint 1)
 import HRDashboardPage from '../pages/hr/HRDashboardPage';
+import HRDepartmentRequestsPage from '../pages/hr/DepartmentRequestsPage';
 import VacancyManagementPage from '../pages/hr/VacancyManagementPage';
 import CreateVacancyPage from '../pages/hr/CreateVacancyPage';
 import EditVacancyPage from '../pages/hr/EditVacancyPage';
@@ -37,6 +38,16 @@ import AIScreeningPage from '../pages/hr/AIScreeningPage';
 import ScreeningResultsPage from '../pages/hr/ScreeningResultsPage';
 import CandidateProfileDetailPage from '../pages/hr/CandidateProfileDetailPage';
 import HRShortlistingPage from '../pages/hr/HRShortlistingPage';
+
+// Department Lead (Sprint 1)
+import DepartmentLeadDashboardPage from '../pages/dept/DepartmentLeadDashboardPage';
+import DepartmentRequestsPage from '../pages/dept/DepartmentRequestsPage';
+import DepartmentVacanciesPage from '../pages/dept/DepartmentVacanciesPage';
+import DepartmentEditVacancyPage from '../pages/dept/DepartmentEditVacancyPage';
+
+// System Admin (Sprint 1)
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
+import UserManagementPage from '../pages/admin/UserManagementPage';
 
 const AppRoutes = () => (
   <Routes>
@@ -74,7 +85,7 @@ const AppRoutes = () => (
     {/* Shared Account Security Route */}
     <Route
       element={
-        <ProtectedRoute allowedRoles={['Candidate', 'HR', 'Admin']}>
+        <ProtectedRoute allowedRoles={['Candidate', 'HR', 'DepartmentLead', 'Admin']}>
           <DashboardLayout />
         </ProtectedRoute>
       }
@@ -82,15 +93,16 @@ const AppRoutes = () => (
       <Route path="/account/security" element={<AccountSecurityPage />} />
     </Route>
 
-    {/* Protected HR / Admin / Staff Routes */}
+    {/* Protected HR Manager Routes */}
     <Route
       element={
-        <ProtectedRoute allowedRoles={['HR', 'Admin']}>
+        <ProtectedRoute allowedRoles={['HR']}>
           <DashboardLayout />
         </ProtectedRoute>
       }
     >
       <Route path="/hr/dashboard" element={<HRDashboardPage />} />
+      <Route path="/hr/requests" element={<HRDepartmentRequestsPage />} />
       <Route path="/hr/vacancies" element={<VacancyManagementPage />} />
       <Route path="/hr/vacancies/new" element={<CreateVacancyPage />} />
       <Route path="/hr/vacancies/:id/edit" element={<EditVacancyPage />} />
@@ -100,6 +112,32 @@ const AppRoutes = () => (
       <Route path="/hr/screening-results" element={<ScreeningResultsPage />} />
       <Route path="/hr/candidates/:id" element={<CandidateProfileDetailPage />} />
       <Route path="/hr/shortlisting" element={<HRShortlistingPage />} />
+    </Route>
+
+    {/* Protected Department Lead Routes */}
+    <Route
+      element={
+        <ProtectedRoute allowedRoles={['DepartmentLead']}>
+          <DashboardLayout />
+        </ProtectedRoute>
+      }
+    >
+      <Route path="/dept/dashboard" element={<DepartmentLeadDashboardPage />} />
+      <Route path="/dept/requests" element={<DepartmentRequestsPage />} />
+      <Route path="/dept/vacancies" element={<DepartmentVacanciesPage />} />
+      <Route path="/dept/vacancies/:id/edit" element={<DepartmentEditVacancyPage />} />
+    </Route>
+
+    {/* Protected System Admin Routes */}
+    <Route
+      element={
+        <ProtectedRoute allowedRoles={['Admin']}>
+          <DashboardLayout />
+        </ProtectedRoute>
+      }
+    >
+      <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+      <Route path="/admin/users" element={<UserManagementPage />} />
     </Route>
 
     <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const ensureDir = (dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -21,7 +22,8 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const baseName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, `${Date.now()}-${baseName}`);
+    const suffix = crypto.randomBytes(4).toString('hex');
+    cb(null, `${Date.now()}-${suffix}-${baseName}`);
   }
 });
 

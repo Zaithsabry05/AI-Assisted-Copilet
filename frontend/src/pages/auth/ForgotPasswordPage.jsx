@@ -40,8 +40,8 @@ const ForgotPasswordPage = () => {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Email Address</label>
-            <input type="email" required className="input-field" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label htmlFor="forgot-email" className="mb-1 block text-sm font-semibold text-[#171717]">Email Address</label>
+            <input id="forgot-email" type="email" required className="input-field" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? 'Sending...' : 'Request Reset Token'}

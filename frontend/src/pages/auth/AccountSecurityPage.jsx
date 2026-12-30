@@ -32,7 +32,11 @@ const AccountSecurityPage = () => {
     setSavingProfile(true);
     setError('');
     try {
-      await authAPI.updateProfile(profile);
+      const payload =
+        user?.role === 'DepartmentLead'
+          ? { name: profile.name, phone: profile.phone }
+          : profile;
+      await authAPI.updateProfile(payload);
       await refreshProfile();
       showToast('Profile details updated');
     } catch (err) {
@@ -81,8 +85,9 @@ const AccountSecurityPage = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">Full Name</label>
+            <label htmlFor="account-name" className="mb-1 block text-xs font-semibold text-[#171717]">Full Name</label>
             <input
+              id="account-name"
               required
               className="input-field"
               value={profile.name}
@@ -90,16 +95,25 @@ const AccountSecurityPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">Department</label>
+            <label htmlFor="account-department" className="mb-1 block text-xs font-semibold text-[#171717]">Department</label>
             <input
-              className="input-field"
+              id="account-department"
+              disabled={user?.role === 'DepartmentLead'}
+              readOnly={user?.role === 'DepartmentLead'}
+              className={`input-field ${user?.role === 'DepartmentLead' ? 'cursor-not-allowed bg-[#F2F2F2] text-[#747474]' : ''}`}
               value={profile.department}
               onChange={(e) => setProfile({ ...profile, department: e.target.value })}
             />
+            {user?.role === 'DepartmentLead' && (
+              <p className="mt-1 text-[11px] text-[#747474]">
+                Assigned by your System Administrator.
+              </p>
+            )}
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">Phone</label>
+            <label htmlFor="account-phone" className="mb-1 block text-xs font-semibold text-[#171717]">Phone</label>
             <input
+              id="account-phone"
               className="input-field"
               value={profile.phone}
               onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
@@ -117,8 +131,9 @@ const AccountSecurityPage = () => {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">Current Password</label>
+            <label htmlFor="account-current-password" className="mb-1 block text-xs font-semibold text-[#171717]">Current Password</label>
             <input
+              id="account-current-password"
               type="password"
               required
               className="input-field"
@@ -127,8 +142,9 @@ const AccountSecurityPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">New Password (min 6 chars)</label>
+            <label htmlFor="account-new-password" className="mb-1 block text-xs font-semibold text-[#171717]">New Password (min 6 chars)</label>
             <input
+              id="account-new-password"
               type="password"
               minLength={6}
               required
@@ -138,8 +154,9 @@ const AccountSecurityPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#171717]">Confirm New Password</label>
+            <label htmlFor="account-confirm-password" className="mb-1 block text-xs font-semibold text-[#171717]">Confirm New Password</label>
             <input
+              id="account-confirm-password"
               type="password"
               minLength={6}
               required

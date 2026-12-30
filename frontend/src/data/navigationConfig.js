@@ -9,19 +9,25 @@ export const DASHBOARD_NAVIGATION = {
   ],
   HR: [
     { label: 'Dashboard', path: '/hr/dashboard', icon: 'LayoutDashboard' },
+    { label: 'Dept. Requests', path: '/hr/requests', icon: 'Inbox' },
     { label: 'Vacancy Management', path: '/hr/vacancies', icon: 'Briefcase' },
     { label: 'Create Vacancy', path: '/hr/vacancies/new', icon: 'PlusCircle' },
-    { label: 'Vacancy Approval', path: '/hr/vacancies/approval', icon: 'CheckSquare' },
+    { label: 'Approval & Publishing', path: '/hr/vacancies/approval', icon: 'CheckSquare' },
     { label: 'Applications', path: '/hr/applications', icon: 'Users' },
     { label: 'AI CV Screening', path: '/hr/screening', icon: 'Sparkles' },
     { label: 'Screening Results', path: '/hr/screening-results', icon: 'BarChart3' },
     { label: 'HR Shortlisting', path: '/hr/shortlisting', icon: 'ListChecks' },
     { label: 'Account Security', path: '/account/security', icon: 'ShieldCheck' }
+  ],
+  DepartmentLead: [
+    { label: 'Department Dashboard', path: '/dept/dashboard', icon: 'LayoutDashboard' },
+    { label: 'Hiring Requests', path: '/dept/requests', icon: 'Send' },
+    { label: 'Department Roles & Review', path: '/dept/vacancies', icon: 'ClipboardCheck' },
+    { label: 'Account Security', path: '/account/security', icon: 'ShieldCheck' }
+  ],
+  Admin: [
+    { label: 'Admin Dashboard', path: '/admin/dashboard', icon: 'LayoutDashboard' },
+    { label: 'Employee Accounts', path: '/admin/users', icon: 'Users' },
+    { label: 'Account Security', path: '/account/security', icon: 'ShieldCheck' }
   ]
 };
-
-DASHBOARD_NAVIGATION.Admin = [
-  ...DASHBOARD_NAVIGATION.HR.slice(0, 2),
-  ...DASHBOARD_NAVIGATION.HR.slice(2, -1),
-  { label: 'Account Security', path: '/account/security', icon: 'ShieldCheck' }
-];

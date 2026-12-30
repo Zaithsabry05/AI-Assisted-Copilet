@@ -41,12 +41,13 @@ const ResetPasswordPage = () => {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Reset Token</label>
-            <input required className="input-field font-mono text-xs" value={token} onChange={(e) => setToken(e.target.value)} />
+            <label htmlFor="reset-token" className="mb-1 block text-sm font-semibold text-[#171717]">Reset Token</label>
+            <input id="reset-token" required className="input-field font-mono text-xs" value={token} onChange={(e) => setToken(e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">New Password (min 6 chars)</label>
+            <label htmlFor="reset-password" className="mb-1 block text-sm font-semibold text-[#171717]">New Password (min 6 chars)</label>
             <input
+              id="reset-password"
               type="password"
               minLength={6}
               required

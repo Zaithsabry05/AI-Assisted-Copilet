@@ -10,7 +10,7 @@
 // PB18: Compare candidate education and experience with vacancy requirements
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusCircle, Edit2, XCircle, Globe } from 'lucide-react';
+import { PlusCircle, Edit2, XCircle, Globe, RotateCcw, AlertTriangle } from 'lucide-react';
 import { vacancyAPI } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
 import PageHeader from '../../components/common/PageHeader';
@@ -23,12 +23,14 @@ import { formatDate } from '../../utils/formatters';
 const VacancyManagementPage = () => {
   const [vacancies, setVacancies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const { showToast } = useToast();
 
   const load = () => {
     setLoading(true);
+    setError('');
     vacancyAPI
       .list()
       .then((res) => setVacancies(res.data?.data || []))
@@ -41,34 +43,67 @@ const VacancyManagementPage = () => {
   }, []);
 
   const handlePublish = async (id) => {
+    setBusyId(id);
     try {
       await vacancyAPI.updateStatus(id, { status: 'Published' });
       showToast('Vacancy published to public Careers page');
       load();
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to publish vacancy', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleResubmit = async (id) => {
+    setBusyId(id);
+    try {
+      await vacancyAPI.updateStatus(id, { status: 'Pending' });
+      showToast('Vacancy resubmitted to Department Lead for approval');
+      load();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Unable to resubmit vacancy', 'error');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleClose = async (id) => {
+    setBusyId(id);
     try {
       await vacancyAPI.close(id);
       showToast('Vacancy closed');
       load();
     } catch (err) {
       showToast(err.response?.data?.message || 'Unable to close vacancy', 'error');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const filtered = vacancies.filter(
     (v) =>
       !search ||
-      v.title.toLowerCase().includes(search.toLowerCase()) ||
-      v.department.toLowerCase().includes(search.toLowerCase())
+      (v.title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (v.department || '').toLowerCase().includes(search.toLowerCase())
   );
 
   const columns = [
-    { key: 'title', header: 'Role Title', render: (r) => <span className="font-semibold text-[#171717]">{r.title}</span> },
+    {
+      key: 'title',
+      header: 'Role Title',
+      render: (r) => (
+        <div className="space-y-1">
+          <span className="font-semibold text-[#171717]">{r.title}</span>
+          {r.status === 'Rejected' && r.approvalComments && (
+            <p className="flex items-start gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-[#680D11]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E91D27]" />
+              <span className="line-clamp-2">Rejection note: {r.approvalComments}</span>
+            </p>
+          )}
+        </div>
+      )
+    },
     { key: 'department', header: 'Department' },
     { key: 'experienceYears', header: 'Min Exp', render: (r) => `${r.experienceYears || 0} yrs` },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
@@ -77,17 +112,39 @@ const VacancyManagementPage = () => {
       key: 'actions',
       header: 'Actions',
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to={`/hr/vacancies/${r._id}/edit`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:underline">
-            <Edit2 className="h-3.5 w-3.5" /> Edit
-          </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {r.status !== 'Closed' && (
+            <Link to={`/hr/vacancies/${r._id}/edit`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#E91D27] hover:underline">
+              <Edit2 className="h-3.5 w-3.5" /> Edit
+            </Link>
+          )}
+          {r.status === 'Rejected' && (
+            <button
+              type="button"
+              disabled={busyId === r._id}
+              onClick={() => handleResubmit(r._id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] hover:text-[#E91D27] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Resubmit
+            </button>
+          )}
           {r.status === 'Approved' && (
-            <button onClick={() => handlePublish(r._id)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] hover:underline">
+            <button
+              type="button"
+              disabled={busyId === r._id}
+              onClick={() => handlePublish(r._id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
               <Globe className="h-3.5 w-3.5" /> Publish
             </button>
           )}
           {r.status !== 'Closed' && (
-            <button onClick={() => handleClose(r._id)} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline">
+            <button
+              type="button"
+              disabled={busyId === r._id}
+              onClick={() => handleClose(r._id)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            >
               <XCircle className="h-3.5 w-3.5" /> Close
             </button>
           )}
@@ -111,6 +168,7 @@ const VacancyManagementPage = () => {
 
       <div className="card p-4">
         <input
+          aria-label="Search vacancies by title or department"
           className="input-field max-w-md"
           placeholder="Search vacancies by title or department..."
           value={search}

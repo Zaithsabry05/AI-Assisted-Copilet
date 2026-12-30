@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'Login Engineering Lead'
+method: POST
+url: '{{baseUrl}}/api/auth/login'
+order: 3000
+auth:
+  type: noauth
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "eng.lead@surgeglobal.demo",
+      "password": "{{demoPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Eng Lead returns DepartmentLead in Engineering', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.user.role).to.eql('DepartmentLead');
+        pm.expect(body.data.user.department).to.eql('Engineering');
+      });
+      if (body.data && body.data.token) {
+        pm.collectionVariables.set('engLeadToken', body.data.token);
+      }

@@ -12,13 +12,14 @@ import {
 } from 'lucide-react';
 import { vacancyAPI } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import { ROLE_DASHBOARD_MAP } from '../../utils/constants';
 import Tilt3DCard from '../../components/common/Tilt3DCard';
 import RevealOnScroll from '../../components/common/RevealOnScroll';
 import Hero3DOrbital from '../../components/common/Hero3DOrbital';
 import surgeHeroWaveImg from '../../assets/images/surge-hero-wave.jpg';
 
 const HomePage = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [featuredJobs, setFeaturedJobs] = useState([]);
 
   useEffect(() => {
@@ -28,13 +29,18 @@ const HomePage = () => {
       setFeaturedJobs([]);
       return;
     }
+    let cancelled = false;
     vacancyAPI
       .list()
       .then((res) => {
+        if (cancelled) return;
         const published = (res.data?.data || []).filter((v) => v.status === 'Published');
         setFeaturedJobs(published.slice(0, 3));
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated]);
 
   const pillars = [
@@ -89,8 +95,11 @@ const HomePage = () => {
               <Link to="/careers" className="btn-primary px-7 py-3.5 text-base">
                 Explore Open Roles <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/login" className="btn-glass px-7 py-3.5 text-base">
-                Candidate Sign In
+              <Link
+                to={isAuthenticated ? ROLE_DASHBOARD_MAP[user?.role] || '/login' : '/login'}
+                className="btn-glass px-7 py-3.5 text-base"
+              >
+                {isAuthenticated ? 'Go to Dashboard' : 'Candidate Sign In'}
               </Link>
             </div>
           </div>

@@ -31,7 +31,7 @@ router.get('/me', protect, getProfile);
 router.put('/profile', protect, updateProfile);
 router.put('/change-password', protect, changePassword);
 
-router.get('/users', protect, authorizeRoles('Admin', 'HR'), getUsers);
+router.get('/users', protect, authorizeRoles('Admin'), getUsers);
 router.post('/users', protect, authorizeRoles('Admin'), validateRegister, createStaffUser);
 router.put('/users/:id', protect, authorizeRoles('Admin'), updateStaffUser);
 

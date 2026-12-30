@@ -1,5 +1,6 @@
 const aiConfig = require('../../config/aiConfig');
 const { callAIJSON } = require('./aiClient');
+const { hasSkillMatch, extractYearsOfExperience } = require('./cvParsingService');
 
 const computeRecommendation = (aiScore, suspiciousFlag = false) => {
   if (suspiciousFlag) return 'Manual Security & Bias Review Required';
@@ -9,18 +10,44 @@ const computeRecommendation = (aiScore, suspiciousFlag = false) => {
 };
 
 const matchCVWithVacancy = (anonymisedText = '', vacancy = {}, suspiciousFlag = false) => {
-  const lower = String(anonymisedText || '').toLowerCase();
+  const cleanText = String(anonymisedText || '').trim();
   const reqSkills = vacancy.requiredSkills || [];
   const prefSkills = vacancy.preferredSkills || [];
 
-  const matchedReq = reqSkills.filter((s) => lower.includes(s.toLowerCase()));
-  const matchedPref = prefSkills.filter((s) => lower.includes(s.toLowerCase()));
+  if (!cleanText) {
+    return {
+      aiScore: 0,
+      aiExplanation: '[Development Mock Mode - Rule-Based Scoring] CV text is empty or unreadable; unable to match against vacancy requirements. Note: AI output is advisory only; human HR review controls all hiring decisions.',
+      matchedReq: [],
+      missingReq: [...reqSkills],
+      matchedPref: [],
+      aiRecommendation: computeRecommendation(0, suspiciousFlag),
+      aiMode: 'development-mock',
+      isMock: true
+    };
+  }
+
+  const matchedReq = reqSkills.filter((s) => hasSkillMatch(cleanText, s));
+  const matchedPref = prefSkills.filter((s) => hasSkillMatch(cleanText, s));
 
   const reqRatio = reqSkills.length ? matchedReq.length / reqSkills.length : 0.7;
   const prefRatio = prefSkills.length ? matchedPref.length / prefSkills.length : 0.5;
 
   const { requiredSkills: wReq, preferredSkills: wPref, experienceMatch: wExp } = aiConfig.scoringWeights;
-  const expBonus = lower.includes('year') || lower.includes('experience') ? 1 : 0.5;
+  const candidateExp = extractYearsOfExperience(cleanText);
+  const requiredExp = Number(vacancy.experienceYears) || 0;
+  const hasExpMention = /\b(year|years|yrs|experience)\b/i.test(cleanText);
+
+  let expBonus = 0.5;
+  if (requiredExp <= 0) {
+    expBonus = candidateExp > 0 || hasExpMention ? 1 : 0.5;
+  } else if (candidateExp >= requiredExp) {
+    expBonus = 1;
+  } else if (candidateExp > 0) {
+    expBonus = Math.max(0.2, candidateExp / requiredExp);
+  } else {
+    expBonus = hasExpMention ? 0.4 : 0.1;
+  }
 
   const aiScore = Math.min(100, Math.round((reqRatio * wReq + prefRatio * wPref + expBonus * wExp) * 100));
   const missingReq = reqSkills.filter((s) => !matchedReq.includes(s));
@@ -44,7 +71,7 @@ const matchCVWithVacancy = (anonymisedText = '', vacancy = {}, suspiciousFlag = 
 const matchCVWithVacancyAI = async (anonymisedText = '', vacancy = {}, suspiciousFlag = false) => {
   const ruleResult = matchCVWithVacancy(anonymisedText, vacancy, suspiciousFlag);
 
-  if (!aiConfig.isAIEnabled()) {
+  if (!String(anonymisedText || '').trim() || !aiConfig.isAIEnabled()) {
     return ruleResult;
   }
 
@@ -71,7 +98,7 @@ const matchCVWithVacancyAI = async (anonymisedText = '', vacancy = {}, suspiciou
   });
 
   const aiResult = await callAIJSON({ systemPrompt, userPrompt });
-  if (!aiResult || typeof aiResult.aiScore !== 'number') {
+  if (!aiResult || !Number.isFinite(aiResult.aiScore)) {
     return ruleResult;
   }
 

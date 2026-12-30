@@ -6,6 +6,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
+import ErrorAlert from '../../components/common/ErrorAlert';
 import { formatDate } from '../../utils/formatters';
 
 const STAGES = ['Applied', 'Screened', 'Shortlisted'];
@@ -13,12 +14,24 @@ const STAGES = ['Applied', 'Screened', 'Shortlisted'];
 const ApplicationTrackingPage = () => {
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     applicationAPI
       .listMine()
-      .then((res) => setApps(res.data?.data || []))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setApps(res.data?.data || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Unable to load application tracking.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (loading) return <LoadingSpinner label="Loading application progress..." />;
@@ -26,6 +39,7 @@ const ApplicationTrackingPage = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="Application Tracking" subtitle="Real-time milestone progress for each of your active applications." />
+      <ErrorAlert message={error} />
       {apps.length === 0 ? (
         <EmptyState title="No active applications" description="Once you apply for a vacancy, you can monitor every recruitment milestone here." />
       ) : (
@@ -42,7 +56,7 @@ const ApplicationTrackingPage = () => {
                   <StatusBadge status={app.status} />
                 </div>
 
-                <div className="mt-6 grid grid-cols-3 gap-4">
+                <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                   {STAGES.map((stage, idx) => {
                     const completed = app.status !== 'Rejected' && (currentIdx >= idx || (app.status === 'OnHold' && idx <= 1));
                     return (

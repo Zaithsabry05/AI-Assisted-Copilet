@@ -1,12 +1,13 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import { ROLE_DASHBOARD_MAP } from '../utils/constants';
 
-const ALLOWED_ROLES = ['Candidate', 'HR', 'Admin'];
+const ALLOWED_ROLES = ['Candidate', 'HR', 'DepartmentLead', 'Admin'];
 
 const ProtectedRoute = ({ allowedRoles, children }) => {
   const { isAuthenticated, user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -17,7 +18,7 @@ const ProtectedRoute = ({ allowedRoles, children }) => {
   }
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (!ALLOWED_ROLES.includes(user.role)) {

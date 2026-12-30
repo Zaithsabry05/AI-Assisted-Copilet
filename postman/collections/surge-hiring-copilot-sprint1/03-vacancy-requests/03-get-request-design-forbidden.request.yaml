@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Get Engineering Request as Design Lead Forbidden'
+method: GET
+url: '{{baseUrl}}/api/vacancy-requests/{{requestId}}'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{designLeadToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Cross-department access blocked (403)', () => pm.response.to.have.status(403));

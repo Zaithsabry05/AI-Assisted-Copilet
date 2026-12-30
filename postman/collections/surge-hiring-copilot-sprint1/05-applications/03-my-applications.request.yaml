@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'List My Applications as Candidate'
+method: GET
+url: '{{baseUrl}}/api/applications/my'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const appId = pm.collectionVariables.get('applicationId');
+      pm.test('Candidate sees own submitted application', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.some(a => a._id === appId)).to.eql(true);
+      });

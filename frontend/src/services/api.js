@@ -21,8 +21,12 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       const isAuthRoute = error.config?.url?.includes('/auth/login') || error.config?.url?.includes('/auth/register');
       if (!isAuthRoute) {
+        const hadToken = Boolean(localStorage.getItem('surge_token'));
         localStorage.removeItem('surge_token');
         localStorage.removeItem('surge_user');
+        if (hadToken) {
+          window.dispatchEvent(new Event('surge:unauthorized'));
+        }
       }
     }
     return Promise.reject(error);
@@ -48,7 +52,15 @@ export const vacancyAPI = {
   create: (payload) => api.post('/vacancies', payload),
   update: (id, payload) => api.put(`/vacancies/${id}`, payload),
   updateStatus: (id, payload) => api.put(`/vacancies/${id}/status`, payload),
-  close: (id) => api.delete(`/vacancies/${id}`)
+  close: (id) => api.delete(`/vacancies/${id}`),
+  generateWithAI: (payload) => api.post('/vacancies/generate-ai', payload, { timeout: 60000 })
+};
+
+export const vacancyRequestAPI = {
+  create: (payload) => api.post('/vacancy-requests', payload),
+  list: (params) => api.get('/vacancy-requests', { params }),
+  getById: (id) => api.get(`/vacancy-requests/${id}`),
+  generate: (id) => api.post(`/vacancy-requests/${id}/generate`, {}, { timeout: 60000 })
 };
 
 export const applicationAPI = {

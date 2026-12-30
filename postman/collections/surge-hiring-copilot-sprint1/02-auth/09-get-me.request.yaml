@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'Get Me'
+method: GET
+url: '{{baseUrl}}/api/auth/me'
+order: 9000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Me matches tempCandEmail', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.email).to.eql(pm.collectionVariables.get('tempCandEmail'));
+      });

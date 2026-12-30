@@ -1,14 +1,26 @@
 export const ROLE_DASHBOARD_MAP = {
   Candidate: '/candidate/dashboard',
   HR: '/hr/dashboard',
-  Admin: '/hr/dashboard'
+  DepartmentLead: '/dept/dashboard',
+  Admin: '/admin/dashboard'
 };
 
 export const ROLE_LABELS = {
   Candidate: 'Candidate',
-  HR: 'HR & Recruiter',
+  HR: 'HR Manager',
+  DepartmentLead: 'Department Lead',
   Admin: 'System Administrator'
 };
+
+export const DEPARTMENT_SUGGESTIONS = [
+  'Engineering',
+  'AI & Analytics',
+  'Design',
+  'Quality Assurance',
+  'Product',
+  'Operations',
+  'People & Talent'
+];
 
 export const STATUS_COLORS = {
   Pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -19,5 +31,8 @@ export const STATUS_COLORS = {
   Screened: 'bg-[#171717]/8 text-[#171717] border-[#171717]/20',
   Shortlisted: 'bg-[#E91D27]/10 text-[#E91D27] border-[#E91D27]/30',
   OnHold: 'bg-amber-50 text-amber-800 border-amber-200',
-  Rejected: 'bg-rose-50 text-[#680D11] border-rose-200'
+  Rejected: 'bg-rose-50 text-[#680D11] border-rose-200',
+  Submitted: 'bg-amber-50 text-amber-800 border-amber-200',
+  DraftGenerated: 'bg-sky-50 text-sky-700 border-sky-200',
+  VacancyCreated: 'bg-emerald-50 text-emerald-700 border-emerald-200'
 };

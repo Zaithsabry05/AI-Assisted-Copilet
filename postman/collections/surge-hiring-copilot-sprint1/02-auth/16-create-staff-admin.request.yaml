@@ -1,0 +1,38 @@
+$kind: http-request
+name: 'Create Staff User Admin'
+method: POST
+url: '{{baseUrl}}/api/auth/users'
+order: 16000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Postman QA Lead",
+      "email": "postman.staff.{{$timestamp}}@surgeglobal.demo",
+      "password": "{{demoPassword}}",
+      "role": "DepartmentLead",
+      "department": "Quality Assurance",
+      "phone": "+94 77 000 1111"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Created DepartmentLead in Quality Assurance', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.role).to.eql('DepartmentLead');
+        pm.expect(body.data.department).to.eql('Quality Assurance');
+      });
+      if (body.data && body.data._id) {
+        pm.collectionVariables.set('tempStaffId', body.data._id);
+      }

@@ -40,4 +40,10 @@ const applicationSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+applicationSchema.index({ vacancyId: 1, candidateEmail: 1 });
+applicationSchema.index({ vacancyId: 1, candidateId: 1 });
+applicationSchema.index({ vacancyId: 1, aiScore: -1, createdAt: 1 });
+applicationSchema.index({ candidateId: 1, createdAt: -1 });
+applicationSchema.index({ status: 1 });
+
 module.exports = mongoose.model('Application', applicationSchema);

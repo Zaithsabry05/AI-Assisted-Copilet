@@ -1,0 +1,37 @@
+$kind: http-request
+name: 'Create Request as Eng Lead'
+method: POST
+url: '{{baseUrl}}/api/vacancy-requests'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{engLeadToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "roleTitle": "Postman Security Engineer",
+      "requirementDescription": "Need an engineer to build OAuth2 and JWT APIs in Node.js and TypeScript, harden MongoDB databases, and maintain automated security tests. Preferred skills: Docker, AWS. Minimum 4 years experience.",
+      "location": "Colombo / Hybrid",
+      "employmentType": "Full-Time",
+      "experienceYears": 4
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Request created in Engineering with Submitted status', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.department).to.eql('Engineering');
+        pm.expect(body.data.status).to.eql('Submitted');
+      });
+      if (body.data && body.data._id) {
+        pm.collectionVariables.set('requestId', body.data._id);
+      }

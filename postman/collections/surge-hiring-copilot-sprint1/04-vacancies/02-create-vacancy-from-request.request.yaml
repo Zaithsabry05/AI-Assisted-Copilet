@@ -1,0 +1,45 @@
+$kind: http-request
+name: 'Create Vacancy from Request as HR'
+method: POST
+url: '{{baseUrl}}/api/vacancies'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Postman Security Engineer",
+      "department": "Engineering",
+      "location": "Colombo / Hybrid",
+      "employmentType": "Full-Time",
+      "salaryRange": "$3,500 - $4,500",
+      "description": "Own API security and MongoDB hardening across Surge Global platforms.",
+      "responsibilities": "Build OAuth2 and JWT APIs in Node.js and TypeScript, harden MongoDB, and maintain automated security tests.",
+      "requiredSkills": ["Node.js", "TypeScript", "MongoDB", "REST"],
+      "preferredSkills": ["Docker", "AWS"],
+      "experienceYears": 4,
+      "requestId": "{{requestId}}",
+      "aiGenerated": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      pm.test('Vacancy created in Pending status linked to request', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.status).to.eql('Pending');
+        pm.expect(body.data.aiGenerated).to.eql(true);
+        pm.expect(body.data.requestId).to.eql(pm.collectionVariables.get('requestId'));
+      });
+      if (body.data && body.data._id) {
+        pm.collectionVariables.set('vacancyId', body.data._id);
+      }

@@ -1,0 +1,22 @@
+$kind: http-request
+name: 'List All Applications as HR'
+method: GET
+url: '{{baseUrl}}/api/applications'
+order: 4000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const appId = pm.collectionVariables.get('applicationId');
+      pm.test('HR list includes application without rawText', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.some(a => a._id === appId)).to.eql(true);
+        pm.expect(body.data.every(a => a.rawText === undefined)).to.eql(true);
+      });

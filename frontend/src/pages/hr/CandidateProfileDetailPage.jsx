@@ -14,17 +14,31 @@ const CandidateProfileDetailPage = () => {
   const { showToast } = useToast();
   const [app, setApp] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
     applicationAPI
       .getById(id)
-      .then((res) => setApp(res.data?.data))
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load candidate profile.'))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setApp(res.data?.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Unable to load candidate profile.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const handleDownloadCV = async () => {
+    setDownloading(true);
     try {
       const res = await applicationAPI.downloadCV(app._id);
       const url = window.URL.createObjectURL(new Blob([res.data]));
@@ -34,8 +48,11 @@ const CandidateProfileDetailPage = () => {
       document.body.appendChild(a);
       a.click();
       a.remove();
+      window.URL.revokeObjectURL(url);
     } catch {
       showToast('Failed to download CV', 'error');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -52,8 +69,8 @@ const CandidateProfileDetailPage = () => {
         title={app.candidateName}
         subtitle={`${app.candidateEmail} • Applied for ${app.vacancyId?.title || 'Role'} on ${formatDateTime(app.createdAt)}`}
         actions={
-          <button onClick={handleDownloadCV} className="btn-primary">
-            <Download className="h-4 w-4" /> Download Original CV
+          <button type="button" disabled={downloading} onClick={handleDownloadCV} className="btn-primary">
+            <Download className="h-4 w-4" /> {downloading ? 'Downloading...' : 'Download Original CV'}
           </button>
         }
       />
@@ -62,8 +79,8 @@ const CandidateProfileDetailPage = () => {
         <div className="card space-y-4 p-6 lg:col-span-2">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={app.status} />
-            <span className={`rounded-full border px-3 py-0.5 text-xs font-bold ${getScoreBadgeClass(app.aiScore)}`}>
-              AI Match Score: {app.aiScore}%
+            <span className={`rounded-full border px-3 py-0.5 text-xs font-bold ${getScoreBadgeClass(app.aiScore ?? 0)}`}>
+              AI Match Score: {app.aiScore ?? 0}%
             </span>
             <span className="rounded-full bg-[#F4F4F4] px-3 py-0.5 text-xs font-medium text-[#747474]">
               Mode: {app.aiMode || 'development-mock'}

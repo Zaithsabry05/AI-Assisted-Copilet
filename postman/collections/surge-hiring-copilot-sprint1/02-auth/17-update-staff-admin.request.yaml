@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'Update and Deactivate Staff User Admin'
+method: PUT
+url: '{{baseUrl}}/api/auth/users/{{tempStaffId}}'
+order: 17000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{adminToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Postman QA Lead Updated",
+      "isActive": false
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Staff user updated and deactivated', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.name).to.eql('Postman QA Lead Updated');
+        pm.expect(body.data.isActive).to.eql(false);
+      });

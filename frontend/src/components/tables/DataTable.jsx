@@ -12,7 +12,7 @@ const DataTable = ({ columns, data, emptyTitle, emptyDescription, onRowClick }) 
           <thead className="bg-[#FAFAFA]">
             <tr>
               {columns.map((col) => (
-                <th key={col.key} className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#171717]">
+                <th key={col.key} className="whitespace-nowrap px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-[#171717]">
                   {col.header}
                 </th>
               ))}
@@ -28,7 +28,7 @@ const DataTable = ({ columns, data, emptyTitle, emptyDescription, onRowClick }) 
                 }`}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className="px-5 py-4 text-[#171717]">
+                  <td key={col.key} className="px-3.5 py-3.5 text-[#171717]">
                     {col.render ? col.render(row) : row[col.key]}
                   </td>
                 ))}

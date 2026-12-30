@@ -66,8 +66,9 @@ const ContactPage = () => {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-semibold text-[#171717]">Your Name *</label>
+              <label htmlFor="contact-name" className="mb-1 block text-sm font-semibold text-[#171717]">Your Name *</label>
               <input
+                id="contact-name"
                 required
                 className="input-field"
                 value={form.name}
@@ -75,8 +76,9 @@ const ContactPage = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-semibold text-[#171717]">Email *</label>
+              <label htmlFor="contact-email" className="mb-1 block text-sm font-semibold text-[#171717]">Email *</label>
               <input
+                id="contact-email"
                 type="email"
                 required
                 className="input-field"
@@ -86,8 +88,9 @@ const ContactPage = () => {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Subject</label>
+            <label htmlFor="contact-subject" className="mb-1 block text-sm font-semibold text-[#171717]">Subject</label>
             <input
+              id="contact-subject"
               className="input-field"
               placeholder="e.g., Application follow-up or role inquiry"
               value={form.subject}
@@ -95,8 +98,9 @@ const ContactPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Message *</label>
+            <label htmlFor="contact-message" className="mb-1 block text-sm font-semibold text-[#171717]">Message *</label>
             <textarea
+              id="contact-message"
               rows={4}
               required
               className="input-field"

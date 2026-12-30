@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'Get Application Detail as HR'
+method: GET
+url: '{{baseUrl}}/api/applications/{{applicationId}}'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const candEmail = pm.collectionVariables.get('tempCandEmail');
+      pm.test('Anonymised text hides email and phone', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.anonymisedText).to.be.a('string').and.not.empty;
+        pm.expect(body.data.anonymisedText).to.not.include(candEmail);
+        pm.expect(body.data.anonymisedText).to.not.include('postman.cand@surgeglobal.demo');
+        pm.expect(body.data.anonymisedText).to.not.include('77 123 9999');
+        pm.expect(body.data.matchedRequiredSkills).to.be.an('array');
+      });

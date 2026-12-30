@@ -31,8 +31,9 @@ const PublicLayout = () => {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/'}
                 className={({ isActive }) =>
-                  `rounded-lg px-4 py-1.5 text-sm font-medium transition-all duration-300 ease-out ${
+                  `whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-medium transition-all duration-300 ease-out ${
                     isActive
                       ? 'bg-[#E91D27] font-semibold text-white shadow-[0_6px_16px_-4px_rgba(233,29,39,0.45)]'
                       : 'text-[#171717] hover:bg-white hover:text-[#E91D27]'
@@ -47,19 +48,19 @@ const PublicLayout = () => {
           <div className="hidden items-center gap-3 md:flex">
             {isAuthenticated ? (
               <>
-                <Link to={ROLE_DASHBOARD_MAP[user?.role] || '/login'} className="btn-primary">
+                <Link to={ROLE_DASHBOARD_MAP[user?.role] || '/login'} className="btn-primary whitespace-nowrap">
                   Dashboard <ArrowRight className="h-4 w-4" />
                 </Link>
-                <button onClick={logout} className="btn-secondary">
+                <button type="button" onClick={logout} className="btn-secondary whitespace-nowrap">
                   Sign Out
                 </button>
               </>
             ) : (
               <>
-                <Link to="/login" className="btn-secondary">
+                <Link to="/login" className="btn-secondary whitespace-nowrap">
                   Sign In
                 </Link>
-                <Link to="/register" className="btn-primary">
+                <Link to="/register" className="btn-primary whitespace-nowrap">
                   Candidate Sign Up
                 </Link>
               </>
@@ -67,9 +68,11 @@ const PublicLayout = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
             className="rounded-lg border border-[#E4E4E4] bg-white p-2 text-[#171717] transition hover:border-[#E91D27] hover:text-[#E91D27] md:hidden"
             aria-label="Toggle menu"
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -82,6 +85,7 @@ const PublicLayout = () => {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.to === '/'}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
                     `rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
@@ -96,13 +100,25 @@ const PublicLayout = () => {
               ))}
               <div className="mt-2 flex flex-col gap-2 border-t border-[#E4E4E4] pt-3">
                 {isAuthenticated ? (
-                  <Link
-                    to={ROLE_DASHBOARD_MAP[user?.role] || '/login'}
-                    onClick={() => setMobileOpen(false)}
-                    className="btn-primary w-full"
-                  >
-                    Go to Dashboard
-                  </Link>
+                  <>
+                    <Link
+                      to={ROLE_DASHBOARD_MAP[user?.role] || '/login'}
+                      onClick={() => setMobileOpen(false)}
+                      className="btn-primary w-full"
+                    >
+                      Go to Dashboard
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        logout();
+                      }}
+                      className="btn-secondary w-full"
+                    >
+                      Sign Out
+                    </button>
+                  </>
                 ) : (
                   <>
                     <Link to="/login" onClick={() => setMobileOpen(false)} className="btn-secondary w-full">

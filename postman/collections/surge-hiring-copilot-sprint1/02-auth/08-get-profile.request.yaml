@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'Get Profile'
+method: GET
+url: '{{baseUrl}}/api/auth/profile'
+order: 8000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Profile matches tempCandEmail without password', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.email).to.eql(pm.collectionVariables.get('tempCandEmail'));
+        pm.expect(body.data.password).to.be.undefined;
+      });

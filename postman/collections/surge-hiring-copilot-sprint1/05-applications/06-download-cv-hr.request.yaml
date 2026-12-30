@@ -1,0 +1,19 @@
+$kind: http-request
+name: 'Download Application CV as HR'
+method: GET
+url: '{{baseUrl}}/api/applications/{{applicationId}}/cv'
+order: 6000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      pm.test('Response starts with PDF signature', () => {
+        const text = pm.response.text();
+        pm.expect(text.startsWith('%PDF-')).to.eql(true);
+      });

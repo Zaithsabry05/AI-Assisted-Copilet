@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'Login Candidate'
+method: POST
+url: '{{baseUrl}}/api/auth/login'
+order: 5000
+auth:
+  type: noauth
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "candidate@surgeglobal.demo",
+      "password": "{{demoPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Candidate login returns token and Candidate role', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.token).to.be.a('string').and.not.empty;
+        pm.expect(body.data.user.role).to.eql('Candidate');
+      });
+      if (body.data && body.data.token) {
+        pm.collectionVariables.set('candToken', body.data.token);
+      }

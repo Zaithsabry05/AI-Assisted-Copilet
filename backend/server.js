@@ -8,9 +8,11 @@ require('dotenv').config();
 const connectDB = require('./config/database');
 const aiConfig = require('./config/aiConfig');
 const errorHandler = require('./middleware/errorMiddleware');
+const ApiResponse = require('./utils/apiResponse');
 
 const authRoutes = require('./routes/authRoutes');
 const vacancyRoutes = require('./routes/vacancyRoutes');
+const vacancyRequestRoutes = require('./routes/vacancyRequestRoutes');
 const applicationRoutes = require('./routes/applicationRoutes');
 const screeningRoutes = require('./routes/screeningRoutes');
 
@@ -32,7 +34,7 @@ const apiLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Too many requests, please try again later.' }
+  message: { success: false, message: 'Too many requests, please try again later.', errors: null }
 });
 
 const authLimiter = rateLimit({
@@ -40,11 +42,11 @@ const authLimiter = rateLimit({
   max: 50,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: 'Too many authentication attempts, please try again later.' }
+  message: { success: false, message: 'Too many authentication attempts, please try again later.', errors: null }
 });
 
 app.use('/api', apiLimiter);
-app.use('/api/auth', authLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/forgot-password', '/api/auth/reset-password'], authLimiter);
 
 // Note: /uploads is intentionally NOT served statically to protect candidate CV files.
 // Authorised CV downloads are served through GET /api/applications/:id/cv.
@@ -52,6 +54,7 @@ app.use('/api/auth', authLimiter);
 // Mount All Routes (Sprint 1)
 app.use('/api/auth', authRoutes);
 app.use('/api/vacancies', vacancyRoutes);
+app.use('/api/vacancy-requests', vacancyRequestRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/screening', screeningRoutes);
 
@@ -73,10 +76,14 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use((req, res) => {
-  res.status(404).json({ success: false, message: `Route not found: ${req.originalUrl}` });
+  return ApiResponse.error(res, `Route not found: ${req.originalUrl}`, 404);
 });
 
 app.use(errorHandler);
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
 
 const PORT = process.env.PORT || 5000;
 if (require.main === module) {

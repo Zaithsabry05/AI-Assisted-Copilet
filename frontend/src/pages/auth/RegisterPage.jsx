@@ -56,36 +56,37 @@ const RegisterPage = () => {
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Full Name *</label>
+            <label htmlFor="register-name" className="mb-1 block text-sm font-semibold text-[#171717]">Full Name *</label>
             <div className="relative">
               <User className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
-              <input className="input-field pl-10" placeholder="Jane Doe" {...register('name', { required: 'Name is required' })} />
+              <input id="register-name" className="input-field pl-10" placeholder="Jane Doe" {...register('name', { required: 'Name is required' })} />
             </div>
             {errors.name && <p className="mt-1 text-xs text-[#E91D27]">{errors.name.message}</p>}
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Email Address *</label>
+            <label htmlFor="register-email" className="mb-1 block text-sm font-semibold text-[#171717]">Email Address *</label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
-              <input type="email" className="input-field pl-10" placeholder="jane@example.com" {...register('email', { required: 'Valid email is required' })} />
+              <input id="register-email" type="email" className="input-field pl-10" placeholder="jane@example.com" {...register('email', { required: 'Valid email is required' })} />
             </div>
             {errors.email && <p className="mt-1 text-xs text-[#E91D27]">{errors.email.message}</p>}
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Phone Number</label>
+            <label htmlFor="register-phone" className="mb-1 block text-sm font-semibold text-[#171717]">Phone Number</label>
             <div className="relative">
               <Phone className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
-              <input className="input-field pl-10" placeholder="+94 77 000 0000" {...register('phone')} />
+              <input id="register-phone" className="input-field pl-10" placeholder="+94 77 000 0000" {...register('phone')} />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-semibold text-[#171717]">Password (min 6 chars) *</label>
+            <label htmlFor="register-password" className="mb-1 block text-sm font-semibold text-[#171717]">Password (min 6 chars) *</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
               <input
+                id="register-password"
                 type={showPassword ? 'text' : 'password'}
                 className="input-field pl-10 pr-10"
                 placeholder="••••••••"

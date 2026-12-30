@@ -2,21 +2,35 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Briefcase, Clock, MapPin, DollarSign, CheckCircle2 } from 'lucide-react';
 import { vacancyAPI } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorAlert from '../../components/common/ErrorAlert';
 
 const JobDetailsPage = () => {
   const { id } = useParams();
+  const { isAuthenticated, user } = useAuth();
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
     vacancyAPI
       .getById(id)
-      .then((res) => setJob(res.data?.data))
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load job details.'))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setJob(res.data?.data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Unable to load job details.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (loading) return <LoadingSpinner label="Loading vacancy details..." />;
@@ -51,9 +65,28 @@ const JobDetailsPage = () => {
               <span className="flex items-center gap-1"><DollarSign className="h-4 w-4 text-[#E91D27]" /> {job.salaryRange}</span>
             </div>
           </div>
-          <Link to={`/apply/${job._id}`} className="btn-primary shrink-0 px-6 py-3">
-            Apply for this Role
-          </Link>
+          {isAuthenticated && user?.role !== 'Candidate' ? (
+            <Link
+              to={
+                user?.role === 'DepartmentLead'
+                  ? '/dept/vacancies'
+                  : user?.role === 'Admin'
+                    ? '/admin/dashboard'
+                    : '/hr/vacancies'
+              }
+              className="btn-secondary shrink-0 px-6 py-3"
+            >
+              {user?.role === 'DepartmentLead'
+                ? 'Open Department Portal'
+                : user?.role === 'Admin'
+                  ? 'Open Admin Portal'
+                  : 'Manage in HR Portal'}
+            </Link>
+          ) : (
+            <Link to={`/apply/${job._id}`} className="btn-primary shrink-0 px-6 py-3">
+              Apply for this Role
+            </Link>
+          )}
         </div>
 
         <div className="mt-6 space-y-6">

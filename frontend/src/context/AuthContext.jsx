@@ -35,8 +35,11 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('surge_user', JSON.stringify(profile));
         setUser(profile);
       }
-    } catch {
-      logout();
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        logout();
+      }
     } finally {
       setLoading(false);
     }
@@ -45,6 +48,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     refreshProfile();
   }, [refreshProfile]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+    };
+    window.addEventListener('surge:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('surge:unauthorized', handleUnauthorized);
+  }, [logout]);
 
   const login = async (credentials) => {
     const res = await authAPI.login(credentials);

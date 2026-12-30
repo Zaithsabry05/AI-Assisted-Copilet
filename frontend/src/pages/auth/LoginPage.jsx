@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -8,10 +8,25 @@ import { ROLE_DASHBOARD_MAP } from '../../utils/constants';
 import ErrorAlert from '../../components/common/ErrorAlert';
 import surgeHeroWaveImg from '../../assets/images/surge-hero-wave.jpg';
 
+const getSafeRedirectPath = (from, role) => {
+  if (!from) return null;
+  const pathname = typeof from === 'string' ? from : from.pathname;
+  if (!pathname || !pathname.startsWith('/') || pathname.startsWith('//')) return null;
+  if (['/login', '/register', '/forgot-password', '/reset-password'].includes(pathname)) return null;
+  if (pathname.startsWith('/hr') && role !== 'HR') return null;
+  if (pathname.startsWith('/dept') && role !== 'DepartmentLead') return null;
+  if (pathname.startsWith('/admin') && role !== 'Admin') return null;
+  if (pathname.startsWith('/candidate') && role !== 'Candidate') return null;
+  const search = typeof from === 'object' && from.search ? from.search : '';
+  const hash = typeof from === 'object' && from.hash ? from.hash : '';
+  return `${pathname}${search}${hash}`;
+};
+
 const LoginPage = () => {
   const { login, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -36,7 +51,8 @@ const LoginPage = () => {
         return;
       }
 
-      navigate(targetRoute);
+      const redirectPath = getSafeRedirectPath(location.state?.from, loggedUser.role);
+      navigate(redirectPath || targetRoute, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Invalid email or password');
     } finally {
@@ -72,7 +88,7 @@ const LoginPage = () => {
           <div className="relative z-10 mt-8 space-y-2 rounded-xl border border-white/15 bg-[#171717]/75 p-4 text-xs text-[#E4E4E4] backdrop-blur-md">
             <p className="font-semibold text-white">Need an internal staff account?</p>
             <p className="text-[#C6C6C6]">
-              Internal staff accounts (HR, Admin) are provisioned securely by your System Administrator.
+              Internal staff accounts (HR Manager, Department Lead, System Administrator) are provisioned securely by your System Administrator.
             </p>
           </div>
         </div>
@@ -87,10 +103,11 @@ const LoginPage = () => {
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-[#171717]">Email Address</label>
+              <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-[#171717]">Email Address</label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
                 <input
+                  id="login-email"
                   type="email"
                   autoComplete="email"
                   className="input-field pl-10"
@@ -103,7 +120,7 @@ const LoginPage = () => {
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-sm font-semibold text-[#171717]">Password</label>
+                <label htmlFor="login-password" className="text-sm font-semibold text-[#171717]">Password</label>
                 <Link to="/forgot-password" className="text-xs font-semibold text-[#E91D27] transition hover:text-[#000000]">
                   Forgot password?
                 </Link>
@@ -111,6 +128,7 @@ const LoginPage = () => {
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   className="input-field pl-10 pr-10"

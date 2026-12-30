@@ -10,6 +10,12 @@ const { checkBiasIndicators } = require('../services/ai/biasDetectionService');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/apiResponse');
 
+const stripRawText = (app) => {
+  const obj = typeof app.toObject === 'function' ? app.toObject() : { ...app };
+  delete obj.rawText;
+  return obj;
+};
+
 const runScreeningForApp = async (app, vacancy) => {
   const { promptInjectionDetected, reason, sanitizedText } = detectPromptInjection(app.rawText);
   const anonymisedText = anonymizeText(sanitizedText, app.candidateName);
@@ -54,7 +60,7 @@ const rescreenApplication = asyncHandler(async (req, res) => {
     details: { aiScore: updated.aiScore, aiMode: updated.aiMode }
   });
 
-  return ApiResponse.success(res, updated, 'Re-screening completed');
+  return ApiResponse.success(res, stripRawText(updated), 'Re-screening completed');
 });
 
 const getRankedCandidatesByVacancy = asyncHandler(async (req, res) => {
@@ -62,6 +68,7 @@ const getRankedCandidatesByVacancy = asyncHandler(async (req, res) => {
   if (!vacancy) return ApiResponse.error(res, 'Vacancy not found', 404);
 
   const candidates = await Application.find({ vacancyId: req.params.vacancyId })
+    .select('-rawText')
     .populate('vacancyId', 'title department requiredSkills preferredSkills')
     .sort({ aiScore: -1, createdAt: 1 });
 
@@ -83,7 +90,18 @@ const batchScreenVacancy = asyncHandler(async (req, res) => {
   }
 
   results.sort((a, b) => b.aiScore - a.aiScore);
-  return ApiResponse.success(res, results, `Screened ${results.length} applications`);
+
+  await AuditLog.create({
+    action: 'BATCH_SCREEN_VACANCY',
+    entityType: 'Vacancy',
+    entityId: vacancy._id.toString(),
+    performedBy: req.user?.email || req.user?.id || 'System',
+    userRole: req.user?.role || '',
+    ipAddress: req.ip,
+    details: { screenedCount: results.length }
+  });
+
+  return ApiResponse.success(res, results.map(stripRawText), `Screened ${results.length} applications`);
 });
 
 module.exports = { rescreenApplication, getRankedCandidatesByVacancy, batchScreenVacancy };

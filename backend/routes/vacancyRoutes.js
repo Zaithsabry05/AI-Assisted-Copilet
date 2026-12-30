@@ -6,6 +6,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  generateVacancyAI,
   createVacancy,
   getVacancies,
   getVacancyById,
@@ -17,11 +18,12 @@ const { validateVacancy, validateVacancyStatus } = require('../validators/vacanc
 const { protect, optionalProtect } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
 
-router.post('/', protect, authorizeRoles('HR', 'Admin'), validateVacancy, createVacancy);
+router.post('/generate-ai', protect, authorizeRoles('HR'), generateVacancyAI);
+router.post('/', protect, authorizeRoles('HR'), validateVacancy, createVacancy);
 router.get('/', optionalProtect, getVacancies);
 router.get('/:id', optionalProtect, getVacancyById);
-router.put('/:id', protect, authorizeRoles('HR', 'Admin'), updateVacancy);
-router.put('/:id/status', protect, authorizeRoles('HR', 'Admin'), validateVacancyStatus, updateVacancyStatus);
-router.delete('/:id', protect, authorizeRoles('HR', 'Admin'), deleteVacancy);
+router.put('/:id', protect, authorizeRoles('HR', 'DepartmentLead'), updateVacancy);
+router.put('/:id/status', protect, authorizeRoles('HR', 'DepartmentLead'), validateVacancyStatus, updateVacancyStatus);
+router.delete('/:id', protect, authorizeRoles('HR'), deleteVacancy);
 
 module.exports = router;

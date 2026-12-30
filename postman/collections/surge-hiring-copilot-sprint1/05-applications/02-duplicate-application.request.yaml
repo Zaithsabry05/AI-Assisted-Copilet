@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'Duplicate Application Blocked'
+method: POST
+url: '{{baseUrl}}/api/applications'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+body:
+  type: formdata
+  content:
+    - key: vacancyId
+      type: text
+      value: '{{vacancyId}}'
+    - key: candidateName
+      type: text
+      value: 'Postman Test Candidate'
+    - key: candidateEmail
+      type: text
+      value: '{{tempCandEmail}}'
+    - key: cv
+      type: file
+      src: postman/fixtures/sample_cv.pdf
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Duplicate application returns 409', () => pm.response.to.have.status(409));

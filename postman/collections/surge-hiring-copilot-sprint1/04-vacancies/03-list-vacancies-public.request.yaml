@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'List Published Vacancies Public'
+method: GET
+url: '{{baseUrl}}/api/vacancies'
+order: 3000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      const pendingId = pm.collectionVariables.get('vacancyId');
+      pm.test('Public list only exposes Published vacancies', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data).to.be.an('array');
+        pm.expect(body.data.every(v => v.status === 'Published')).to.eql(true);
+        pm.expect(body.data.some(v => v._id === pendingId)).to.eql(false);
+      });

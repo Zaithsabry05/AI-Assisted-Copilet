@@ -28,7 +28,12 @@ const vacancySchema = new mongoose.Schema({
   approvalComments: { type: String, default: '' },
   approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   approvedAt: { type: Date, default: null },
-  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  requestId: { type: mongoose.Schema.Types.ObjectId, ref: 'VacancyRequest', default: null },
+  aiGenerated: { type: Boolean, default: false }
 }, { timestamps: true });
+
+vacancySchema.index({ status: 1, createdAt: -1 });
+vacancySchema.index({ department: 1 });
 
 module.exports = mongoose.model('Vacancy', vacancySchema);

@@ -1,0 +1,34 @@
+$kind: collection
+name: 'Surge Hiring Copilot Sprint 1 API'
+description: 'Complete end-to-end Sprint 1 API regression suite covering Health, Auth, RBAC, Vacancy Requests, AI Vacancy Generation, Vacancies, Applications, and AI Screening.'
+variables:
+  - key: baseUrl
+    value: 'http://localhost:5000'
+  - key: demoPassword
+    value: 'Password123!'
+  - key: adminToken
+    value: ''
+  - key: hrToken
+    value: ''
+  - key: engLeadToken
+    value: ''
+  - key: designLeadToken
+    value: ''
+  - key: candToken
+    value: ''
+  - key: tempCandToken
+    value: ''
+  - key: tempCandEmail
+    value: ''
+  - key: tempResetToken
+    value: ''
+  - key: tempStaffId
+    value: ''
+  - key: requestId
+    value: ''
+  - key: vacancyId
+    value: ''
+  - key: applicationId
+    value: ''
+  - key: cvFilename
+    value: ''

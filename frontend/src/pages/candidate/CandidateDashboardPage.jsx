@@ -15,11 +15,21 @@ const CandidateDashboardPage = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     applicationAPI
       .listMine()
-      .then((res) => setApps(res.data?.data || []))
-      .catch((err) => setError(err.response?.data?.message || 'Failed to load your applications.'))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setApps(res.data?.data || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Failed to load your applications.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (loading) return <LoadingSpinner label="Loading your career dashboard..." />;

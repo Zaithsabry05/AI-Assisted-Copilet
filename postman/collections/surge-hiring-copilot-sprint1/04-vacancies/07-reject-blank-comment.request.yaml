@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'Reject Vacancy Blank Comment Rejected'
+method: PUT
+url: '{{baseUrl}}/api/vacancies/{{vacancyId}}/status'
+order: 7000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{engLeadToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "Rejected",
+      "approvalComments": "   "
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Blank rejection comment returns 400', () => pm.response.to.have.status(400));

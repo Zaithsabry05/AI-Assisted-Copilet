@@ -13,18 +13,30 @@ import { useToast } from '../../hooks/useToast';
 const MyApplicationsPage = () => {
   const [apps, setApps] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [error, setError] = useState('');
   const { showToast } = useToast();
 
   useEffect(() => {
+    let cancelled = false;
     applicationAPI
       .listMine()
-      .then((res) => setApps(res.data?.data || []))
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load applications.'))
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (!cancelled) setApps(res.data?.data || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Unable to load applications.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleDownloadCV = async (app) => {
+    setDownloadingId(app._id);
     try {
       const res = await applicationAPI.downloadCV(app._id);
       const url = window.URL.createObjectURL(new Blob([res.data]));
@@ -34,8 +46,11 @@ const MyApplicationsPage = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
     } catch {
       showToast('Failed to download CV file', 'error');
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -49,8 +64,13 @@ const MyApplicationsPage = () => {
       header: 'Actions',
       render: (r) => (
         <div className="flex items-center gap-3">
-          <button onClick={() => handleDownloadCV(r)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] transition hover:text-[#E91D27]">
-            <Download className="h-3.5 w-3.5" /> CV
+          <button
+            type="button"
+            disabled={downloadingId === r._id}
+            onClick={() => handleDownloadCV(r)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] transition hover:text-[#E91D27] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" /> {downloadingId === r._id ? 'Downloading...' : 'CV'}
           </button>
           <Link to="/candidate/tracking" state={{ selectedId: r._id }} className="text-xs font-semibold text-[#E91D27] hover:underline">
             Track →

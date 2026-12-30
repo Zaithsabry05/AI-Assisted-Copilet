@@ -6,10 +6,10 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['Admin', 'HR', 'Candidate'],
+    enum: ['Admin', 'HR', 'DepartmentLead', 'Candidate'],
     default: 'HR'
   },
-  department: { type: String, default: '' },
+  department: { type: String, default: '', trim: true },
   phone: { type: String, default: '' },
   skills: [{ type: String }],
   bio: { type: String, default: '' },

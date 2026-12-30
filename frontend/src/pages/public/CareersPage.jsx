@@ -17,15 +17,24 @@ const CareersPage = () => {
   const [department, setDepartment] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     vacancyAPI
       .list()
       .then((res) => {
+        if (cancelled) return;
         const all = res.data?.data || [];
         setVacancies(all.filter((v) => v.status === 'Published'));
       })
-      .catch((err) => setError(err.response?.data?.message || 'Failed to load open vacancies.'))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Failed to load open vacancies.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const departments = [...new Set(vacancies.map((v) => v.department).filter(Boolean))];
@@ -60,13 +69,19 @@ const CareersPage = () => {
           <div className="relative sm:col-span-2">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#E91D27]" />
             <input
+              aria-label="Search vacancies by job title or skill"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by job title or skill (e.g., React, Python, Cloud)..."
               className="input-field bg-white pl-10"
             />
           </div>
-          <select value={department} onChange={(e) => setDepartment(e.target.value)} className="input-field bg-white">
+          <select
+            aria-label="Filter by department"
+            value={department}
+            onChange={(e) => setDepartment(e.target.value)}
+            className="input-field bg-white"
+          >
             <option value="">All Departments</option>
             {departments.map((d) => (
               <option key={d} value={d}>

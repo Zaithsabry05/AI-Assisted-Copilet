@@ -5,7 +5,8 @@ const uploadSingleCV = (req, res, next) => {
   const upload = uploadConfig.single('cv');
   upload(req, res, (err) => {
     if (err) {
-      return ApiResponse.error(res, err.message, 400);
+      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'CV file exceeds the 5MB size limit' : err.message;
+      return ApiResponse.error(res, msg, 400);
     }
     next();
   });

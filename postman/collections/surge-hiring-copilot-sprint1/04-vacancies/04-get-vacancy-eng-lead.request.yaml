@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'Get Vacancy as Eng Lead'
+method: GET
+url: '{{baseUrl}}/api/vacancies/{{vacancyId}}'
+order: 4000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{engLeadToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Eng Lead can read own-dept Pending vacancy', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data._id).to.eql(pm.collectionVariables.get('vacancyId'));
+        pm.expect(body.data.department).to.eql('Engineering');
+      });

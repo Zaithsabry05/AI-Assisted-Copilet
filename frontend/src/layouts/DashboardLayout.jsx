@@ -31,7 +31,16 @@ const DashboardLayout = () => {
     .map((n) => n[0].toUpperCase())
     .join('');
 
-  const SidebarContent = () => (
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [sidebarOpen]);
+
+  const sidebarContent = (
     <div className="relative flex h-full flex-col overflow-hidden border-r border-white/10 bg-[#171717] text-white shadow-[8px_0_30px_-14px_rgba(0,0,0,0.45)]">
       <div className="pointer-events-none absolute -left-20 top-16 h-48 w-48 rounded-full bg-[#E91D27]/15 blur-3xl" />
       <div className="pointer-events-none absolute -right-16 bottom-20 h-40 w-40 rounded-full bg-[#680D11]/25 blur-3xl" />
@@ -40,7 +49,12 @@ const DashboardLayout = () => {
         <Link to="/">
           <SurgeLogo variant="light" showTagline={false} />
         </Link>
-        <button onClick={() => setSidebarOpen(false)} className="rounded-lg p-1 text-[#C6C6C6] hover:bg-white/10 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close sidebar"
+          className="rounded-lg p-1 text-[#C6C6C6] hover:bg-white/10 lg:hidden"
+        >
           <Icons.X className="h-5 w-5" />
         </button>
       </div>
@@ -50,6 +64,11 @@ const DashboardLayout = () => {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E91D27]" />
           {ROLE_LABELS[user?.role] || user?.role}
         </span>
+        {user?.role === 'DepartmentLead' && user?.department && (
+          <p className="mt-2 truncate text-xs font-semibold text-[#C6C6C6]">
+            {user.department} Department
+          </p>
+        )}
       </div>
 
       <nav className="relative flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -57,6 +76,7 @@ const DashboardLayout = () => {
           <NavLink
             key={item.path}
             to={item.path}
+            end={item.path === '/hr/vacancies'}
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-all duration-300 ease-out ${
@@ -83,6 +103,7 @@ const DashboardLayout = () => {
           </div>
         </div>
         <button
+          type="button"
           onClick={handleLogout}
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white transition-all duration-300 hover:border-[#E91D27] hover:bg-[#E91D27] hover:text-white"
         >
@@ -96,14 +117,14 @@ const DashboardLayout = () => {
     <div className="flex min-h-screen bg-[#FAFAFA]">
       <aside className="hidden w-64 shrink-0 lg:block">
         <div className="sticky top-0 h-screen">
-          <SidebarContent />
+          {sidebarContent}
         </div>
       </aside>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="w-64 shrink-0">
-            <SidebarContent />
+            {sidebarContent}
           </div>
           <div className="flex-1 bg-black/60 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
         </div>
@@ -113,6 +134,7 @@ const DashboardLayout = () => {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#E4E4E4] bg-white/95 px-4 py-3 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
               className="rounded-lg border border-[#E4E4E4] bg-white p-2 text-[#171717] transition hover:border-[#E91D27] hover:text-[#E91D27] lg:hidden"
               aria-label="Open sidebar"

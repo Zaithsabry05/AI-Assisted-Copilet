@@ -7,6 +7,7 @@ import PageHeader from '../../components/common/PageHeader';
 import DataTable from '../../components/tables/DataTable';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import ErrorAlert from '../../components/common/ErrorAlert';
 import { formatDate, getScoreBadgeClass } from '../../utils/formatters';
 
 const ApplicationManagementPage = () => {
@@ -16,14 +17,25 @@ const ApplicationManagementPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([applicationAPI.list(), vacancyAPI.list()])
       .then(([aRes, vRes]) => {
+        if (cancelled) return;
         setApps(aRes.data?.data || []);
         setVacancies(vRes.data?.data || []);
       })
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || 'Failed to load applications.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = apps.filter((a) => {
@@ -31,8 +43,8 @@ const ApplicationManagementPage = () => {
     if (statusFilter && a.status !== statusFilter) return false;
     if (
       search &&
-      !a.candidateName.toLowerCase().includes(search.toLowerCase()) &&
-      !a.candidateEmail.toLowerCase().includes(search.toLowerCase())
+      !(a.candidateName || '').toLowerCase().includes(search.toLowerCase()) &&
+      !(a.candidateEmail || '').toLowerCase().includes(search.toLowerCase())
     )
       return false;
     return true;
@@ -43,9 +55,9 @@ const ApplicationManagementPage = () => {
       key: 'candidate',
       header: 'Candidate',
       render: (r) => (
-        <div>
-          <p className="font-semibold text-[#171717]">{r.candidateName}</p>
-          <p className="text-xs text-[#747474]">{r.candidateEmail}</p>
+        <div className="max-w-[180px]">
+          <p className="truncate font-semibold text-[#171717]">{r.candidateName}</p>
+          <p className="truncate text-xs text-[#747474]">{r.candidateEmail}</p>
         </div>
       )
     },
@@ -54,8 +66,8 @@ const ApplicationManagementPage = () => {
       key: 'aiScore',
       header: 'AI Score',
       render: (r) => (
-        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${getScoreBadgeClass(r.aiScore)}`}>
-          {r.aiScore}%
+        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${getScoreBadgeClass(r.aiScore ?? 0)}`}>
+          {r.aiScore ?? 0}%
         </span>
       )
     },
@@ -87,15 +99,17 @@ const ApplicationManagementPage = () => {
   return (
     <div className="space-y-6">
       <PageHeader title="Application Management" subtitle="Browse, filter, and inspect all candidate applications across vacancies." />
+      <ErrorAlert message={error} />
 
       <div className="card grid gap-3 p-4 sm:grid-cols-3">
         <input
+          aria-label="Search candidate name or email"
           className="input-field"
           placeholder="Search candidate name or email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select className="input-field" value={vacancyFilter} onChange={(e) => setVacancyFilter(e.target.value)}>
+        <select aria-label="Filter by vacancy" className="input-field" value={vacancyFilter} onChange={(e) => setVacancyFilter(e.target.value)}>
           <option value="">All Vacancies</option>
           {vacancies.map((v) => (
             <option key={v._id} value={v._id}>
@@ -103,7 +117,7 @@ const ApplicationManagementPage = () => {
             </option>
           ))}
         </select>
-        <select className="input-field" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+        <select aria-label="Filter by status" className="input-field" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All Statuses</option>
           {['Applied', 'Screened', 'Shortlisted', 'OnHold', 'Rejected'].map((s) => (
             <option key={s} value={s}>

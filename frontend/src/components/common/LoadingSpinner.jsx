@@ -1,5 +1,5 @@
 const LoadingSpinner = ({ label = 'Loading...' }) => (
-  <div className="flex flex-col items-center justify-center py-16 text-[#747474]">
+  <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-16 text-[#747474]">
     <div className="relative flex h-14 w-14 items-center justify-center">
       <div className="absolute inset-0 rounded-full border-4 border-[#F2F2F2]" />
       <div className="absolute inset-0 animate-orbit-spin rounded-full border-4 border-transparent border-t-[#E91D27] border-r-[#171717]" />

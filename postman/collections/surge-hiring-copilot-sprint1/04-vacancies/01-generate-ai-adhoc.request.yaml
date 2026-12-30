@@ -1,0 +1,35 @@
+$kind: http-request
+name: 'Ad-hoc Generate Vacancy with AI'
+method: POST
+url: '{{baseUrl}}/api/vacancies/generate-ai'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "roleTitle": "Cloud DevOps Engineer",
+      "department": "Engineering",
+      "requirementDescription": "Maintain Kubernetes clusters on AWS with Terraform and CI/CD pipelines. Preferred: Prometheus, Grafana. 3 years experience."
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Ad-hoc AI draft has required fields', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.title).to.be.a('string').and.not.empty;
+        pm.expect(body.data.description).to.be.a('string').and.not.empty;
+        pm.expect(body.data.responsibilities).to.be.a('string').and.not.empty;
+        pm.expect(body.data.requiredSkills).to.be.an('array').and.not.empty;
+        pm.expect(body.data.preferredSkills).to.be.an('array');
+      });

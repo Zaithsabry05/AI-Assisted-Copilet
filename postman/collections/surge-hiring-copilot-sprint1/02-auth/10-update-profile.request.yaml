@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'Update Profile'
+method: PUT
+url: '{{baseUrl}}/api/auth/profile'
+order: 10000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{tempCandToken}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "phone": "+94 77 123 9999",
+      "bio": "Automated Postman API test candidate"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('Profile phone and bio updated', () => {
+        pm.expect(body.success).to.eql(true);
+        pm.expect(body.data.phone).to.eql('+94 77 123 9999');
+        pm.expect(body.data.bio).to.eql('Automated Postman API test candidate');
+      });

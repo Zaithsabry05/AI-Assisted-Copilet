@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Get Users HR Forbidden'
+method: GET
+url: '{{baseUrl}}/api/auth/users'
+order: 14000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{hrToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('HR cannot list users (403)', () => pm.response.to.have.status(403));

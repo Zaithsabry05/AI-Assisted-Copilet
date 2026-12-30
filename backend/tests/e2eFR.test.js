@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const connectDB = require('../config/database');
 const app = require('../server');
 const Vacancy = require('../models/Vacancy');
+const VacancyRequest = require('../models/VacancyRequest');
 const Application = require('../models/Application');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
@@ -79,27 +80,128 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
   });
 
   let createdVacancyId = null;
+  let createdReqId = null;
+  let createdAiVacancyId = null;
   let createdAppId = null;
   let createdStaffId = null;
   let uploadedFilename = null;
 
   try {
-    const login = async (email) => {
-      const r = await api(server, 'POST', '/api/auth/login', { body: { email, password: 'Password123!' } });
-      assert.strictEqual(r.status, 200, `Login failed for ${email}`);
-      return r.body.data.token;
+    const login = async (email, password = 'Password123!') => {
+      const r = await api(server, 'POST', '/api/auth/login', { body: { email, password } });
+      assert.strictEqual(r.status, 200, `Login failed for ${email}: ${JSON.stringify(r.body)}`);
+      return r.body.data;
     };
 
-    const hrToken = await login('hr@surgeglobal.demo');
-    const adminToken = await login('admin@surgeglobal.demo');
-    const candToken = await login('candidate@surgeglobal.demo');
+    const hrAuth = await login('hr@surgeglobal.demo');
+    const adminAuth = await login('admin@surgeglobal.demo');
+    const engLeadAuth = await login('eng.lead@surgeglobal.demo');
+    const designLeadAuth = await login('design.lead@surgeglobal.demo');
+    const candAuth = await login('candidate@surgeglobal.demo');
 
-    // FR01: Create Vacancy
+    const hrToken = hrAuth.token;
+    const adminToken = adminAuth.token;
+    const engLeadToken = engLeadAuth.token;
+    const designLeadToken = designLeadAuth.token;
+    const candToken = candAuth.token;
+
+    // ------------------------------------------------------------------
+    // 1. Admin User Management & Strict Scope Enforcement
+    // ------------------------------------------------------------------
+    // Admin CANNOT create vacancies or access HR applications/screening
+    const adminVacAttempt = await api(server, 'POST', '/api/vacancies', {
+      token: adminToken,
+      body: { title: 'Blocked', department: 'Engineering', responsibilities: 'Should fail' }
+    });
+    assert.strictEqual(adminVacAttempt.status, 403);
+
+    const adminAppsAttempt = await api(server, 'GET', '/api/applications', { token: adminToken });
+    assert.strictEqual(adminAppsAttempt.status, 403);
+
+    // Admin CANNOT deactivate or demote themselves
+    const selfDeactivate = await api(server, 'PUT', `/api/auth/users/${adminAuth.user.id}`, {
+      token: adminToken,
+      body: { isActive: false }
+    });
+    assert.strictEqual(selfDeactivate.status, 400);
+
+    const selfDemote = await api(server, 'PUT', `/api/auth/users/${adminAuth.user.id}`, {
+      token: adminToken,
+      body: { role: 'HR' }
+    });
+    assert.strictEqual(selfDemote.status, 400);
+
+    // Creating DepartmentLead without department MUST fail (400)
+    const missingDeptEmail = `e2e.nodept.${Date.now()}@surgeglobal.demo`;
+    const missingDeptRes = await api(server, 'POST', '/api/auth/users', {
+      token: adminToken,
+      body: { name: 'No Dept Lead', email: missingDeptEmail, password: 'Password123!', role: 'DepartmentLead', department: '   ' }
+    });
+    assert.strictEqual(missingDeptRes.status, 400);
+
+    // Admin creates a DepartmentLead with department
+    const staffEmail = `e2e.qalead.${Date.now()}@surgeglobal.demo`;
+    const staffRes = await api(server, 'POST', '/api/auth/users', {
+      token: adminToken,
+      body: { name: 'E2E QA Lead', email: staffEmail, password: 'Password123!', role: 'DepartmentLead', department: 'Quality Assurance', phone: '+94770001122' }
+    });
+    assert.strictEqual(staffRes.status, 201, JSON.stringify(staffRes.body));
+    createdStaffId = staffRes.body.data._id;
+    assert.strictEqual(staffRes.body.data.role, 'DepartmentLead');
+    assert.strictEqual(staffRes.body.data.department, 'Quality Assurance');
+
+    // Search & role filter on GET /api/auth/users
+    const searchRes = await api(server, 'GET', `/api/auth/users?role=DepartmentLead&search=${encodeURIComponent(staffEmail)}`, {
+      token: adminToken
+    });
+    assert.strictEqual(searchRes.status, 200);
+    assert.strictEqual(searchRes.body.data.length, 1);
+    assert.strictEqual(searchRes.body.data[0].email, staffEmail);
+
+    // Updating DepartmentLead to blank department MUST fail (400)
+    const blankDeptUpdate = await api(server, 'PUT', `/api/auth/users/${createdStaffId}`, {
+      token: adminToken,
+      body: { department: '' }
+    });
+    assert.strictEqual(blankDeptUpdate.status, 400);
+
+    // Short password reset MUST fail (400)
+    const shortPwdUpdate = await api(server, 'PUT', `/api/auth/users/${createdStaffId}`, {
+      token: adminToken,
+      body: { password: '123' }
+    });
+    assert.strictEqual(shortPwdUpdate.status, 400);
+
+    // Valid update + password reset + deactivate -> login blocked -> reactivate -> login succeeds
+    const validUpdate = await api(server, 'PUT', `/api/auth/users/${createdStaffId}`, {
+      token: adminToken,
+      body: { name: 'E2E QA Lead Updated', password: 'NewPassword123!', isActive: false }
+    });
+    assert.strictEqual(validUpdate.status, 200);
+    assert.strictEqual(validUpdate.body.data.isActive, false);
+
+    const blockedLogin = await api(server, 'POST', '/api/auth/login', {
+      body: { email: staffEmail, password: 'NewPassword123!' }
+    });
+    assert.strictEqual(blockedLogin.status, 403);
+
+    const reactivateRes = await api(server, 'PUT', `/api/auth/users/${createdStaffId}`, {
+      token: adminToken,
+      body: { isActive: true }
+    });
+    assert.strictEqual(reactivateRes.status, 200);
+
+    const reactivatedAuth = await login(staffEmail, 'NewPassword123!');
+    assert.strictEqual(reactivatedAuth.user.department, 'Quality Assurance');
+
+    // ------------------------------------------------------------------
+    // 2. FR01 + FR02: Vacancy Creation, Department Lead Isolation, Reject -> Fix & Resubmit -> Approve -> Publish
+    // ------------------------------------------------------------------
     const vRes = await api(server, 'POST', '/api/vacancies', {
       token: hrToken,
       body: {
         title: 'E2E Test Cloud Architect',
-        department: 'Cloud Engineering',
+        department: 'Engineering',
         responsibilities: 'Design resilient cloud systems',
         requiredSkills: ['AWS', 'Docker', 'Node.js'],
         preferredSkills: ['Kubernetes'],
@@ -110,24 +212,130 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     createdVacancyId = vRes.body.data._id;
     assert.strictEqual(vRes.body.data.status, 'Pending');
 
-    // FR02: Approve & Publish Vacancy
-    const appRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
-      token: adminToken,
-      body: { status: 'Approved', approvalComments: 'Approved for Q4 hiring' }
+    // DepartmentLead isolation: eng.lead sees ONLY Engineering even when trying ?department=Design
+    const engList = await api(server, 'GET', '/api/vacancies?department=Design', { token: engLeadToken });
+    assert.strictEqual(engList.status, 200);
+    assert.ok(engList.body.data.length > 0);
+    assert.ok(engList.body.data.every((v) => v.department.trim().toLowerCase() === 'engineering'));
+    assert.ok(engList.body.data.some((v) => v._id === createdVacancyId));
+
+    // design.lead CANNOT see Engineering vacancy in list or by ID, cannot edit or review it
+    const designList = await api(server, 'GET', '/api/vacancies?department=Engineering', { token: designLeadToken });
+    assert.strictEqual(designList.status, 200);
+    assert.ok(designList.body.data.every((v) => v.department.trim().toLowerCase() === 'design'));
+    assert.ok(!designList.body.data.some((v) => v._id === createdVacancyId));
+
+    const designGetById = await api(server, 'GET', `/api/vacancies/${createdVacancyId}`, { token: designLeadToken });
+    assert.strictEqual(designGetById.status, 403);
+
+    const designEdit = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
+      token: designLeadToken,
+      body: { salaryRange: '$9,999' }
     });
-    assert.strictEqual(appRes.status, 200);
+    assert.strictEqual(designEdit.status, 403);
+
+    const designApprove = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: designLeadToken,
+      body: { status: 'Approved' }
+    });
+    assert.strictEqual(designApprove.status, 403);
+
+    // eng.lead CANNOT change vacancy's department to Design
+    const changeDeptAttempt = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
+      token: engLeadToken,
+      body: { department: 'Design' }
+    });
+    assert.strictEqual(changeDeptAttempt.status, 403);
+
+    // HR and Admin CANNOT approve or reject
+    const hrApproveAttempt = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: hrToken,
+      body: { status: 'Approved' }
+    });
+    assert.strictEqual(hrApproveAttempt.status, 403);
+
+    const adminApproveAttempt = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: adminToken,
+      body: { status: 'Approved' }
+    });
+    assert.strictEqual(adminApproveAttempt.status, 403);
+
+    // Reject MUST require non-empty approvalComments (>= 5 chars)
+    const blankReject = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Rejected', approvalComments: '   ' }
+    });
+    assert.strictEqual(blankReject.status, 400);
+
+    const shortReject = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Rejected', approvalComments: 'No' }
+    });
+    assert.strictEqual(shortReject.status, 400);
+
+    // eng.lead rejects with detailed reason
+    const rejectReason = 'Please include Terraform experience and specify on-call rotation expectations.';
+    const rejectRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Rejected', approvalComments: rejectReason }
+    });
+    assert.strictEqual(rejectRes.status, 200);
+    assert.strictEqual(rejectRes.body.data.status, 'Rejected');
+    assert.strictEqual(rejectRes.body.data.approvalComments, rejectReason);
+
+    // HR views rejection comment, edits vacancy and resubmits via PUT with resubmit: true
+    const hrViewRejected = await api(server, 'GET', `/api/vacancies/${createdVacancyId}`, { token: hrToken });
+    assert.strictEqual(hrViewRejected.status, 200);
+    assert.strictEqual(hrViewRejected.body.data.approvalComments, rejectReason);
+
+    const hrResubmitRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
+      token: hrToken,
+      body: {
+        responsibilities: 'Design resilient cloud systems using Terraform and participate in on-call rotation',
+        resubmit: true
+      }
+    });
+    assert.strictEqual(hrResubmitRes.status, 200);
+    assert.strictEqual(hrResubmitRes.body.data.status, 'Pending');
+
+    // eng.lead edits a field on own-department vacancy (allowed) and approves
+    const engEditRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
+      token: engLeadToken,
+      body: { salaryRange: '$4,200 - $5,600 / month' }
+    });
+    assert.strictEqual(engEditRes.status, 200);
+    assert.strictEqual(engEditRes.body.data.salaryRange, '$4,200 - $5,600 / month');
+
+    const approveRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Approved', approvalComments: 'Approved by Engineering Lead' }
+    });
+    assert.strictEqual(approveRes.status, 200);
+    assert.strictEqual(approveRes.body.data.status, 'Approved');
+
+    // eng.lead CANNOT publish or close
+    const leadPublishAttempt = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Published' }
+    });
+    assert.strictEqual(leadPublishAttempt.status, 403);
+
+    // HR publishes Approved vacancy
     const pubRes = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}/status`, {
       token: hrToken,
       body: { status: 'Published' }
     });
     assert.strictEqual(pubRes.status, 200);
+    assert.strictEqual(pubRes.body.data.status, 'Published');
 
     // Public careers only lists Published
     const pubList = await api(server, 'GET', '/api/vacancies');
     assert.strictEqual(pubList.status, 200);
     assert.ok(pubList.body.data.every((v) => v.status === 'Published'));
 
-    // FR03 + FR04: Candidate submits PDF CV -> AI screened, never auto-shortlisted
+    // ------------------------------------------------------------------
+    // 3. FR03 + FR04 + FR05: Candidate Apply, AI Screening, HR Shortlisting
+    // ------------------------------------------------------------------
     const pdfBuf = await createTestPDFBuffer(
       'E2E Candidate Profile. 6 years of experience in AWS, Docker, Node.js, and Kubernetes architecture. Built scalable cloud platforms.'
     );
@@ -158,6 +366,16 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     assert.strictEqual(staticCheck.status, 404);
     const cvDownload = await api(server, 'GET', `/api/applications/${createdAppId}/cv`, { token: hrToken });
     assert.strictEqual(cvDownload.status, 200);
+    const adminCvAttempt = await api(server, 'GET', `/api/applications/${createdAppId}/cv`, { token: adminToken });
+    assert.strictEqual(adminCvAttempt.status, 403);
+    const leadCvAttempt = await api(server, 'GET', `/api/applications/${createdAppId}/cv`, { token: engLeadToken });
+    assert.strictEqual(leadCvAttempt.status, 403);
+
+    // AI Screening ranked list: HR only
+    const hrScreening = await api(server, 'GET', `/api/screening/vacancy/${createdVacancyId}`, { token: hrToken });
+    assert.strictEqual(hrScreening.status, 200);
+    const adminScreening = await api(server, 'GET', `/api/screening/vacancy/${createdVacancyId}`, { token: adminToken });
+    assert.strictEqual(adminScreening.status, 403);
 
     // FR05: HR Shortlisting (manual human decision)
     const shortlistRes = await api(server, 'PUT', `/api/applications/${createdAppId}/status`, {
@@ -167,16 +385,200 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     assert.strictEqual(shortlistRes.status, 200);
     assert.strictEqual(shortlistRes.body.data.status, 'Shortlisted');
 
-    // Staff Provisioning & Role Update (Admin)
-    const staffEmail = `e2e.staff.${Date.now()}@surgeglobal.demo`;
-    const staffRes = await api(server, 'POST', '/api/auth/users', {
-      token: adminToken,
-      body: { name: 'E2E Staff', email: staffEmail, password: 'Password123!', role: 'HR', department: 'QA' }
-    });
-    assert.strictEqual(staffRes.status, 201);
-    createdStaffId = staffRes.body.data._id;
+    // HR closes vacancy -> Closed cannot be edited
+    const closeRes = await api(server, 'DELETE', `/api/vacancies/${createdVacancyId}`, { token: hrToken });
+    assert.strictEqual(closeRes.status, 200);
+    assert.strictEqual(closeRes.body.data.status, 'Closed');
 
-    console.log('Sprint 1 E2E verification (FR01-FR05 + Staff Provisioning) passed!');
+    const editClosed = await api(server, 'PUT', `/api/vacancies/${createdVacancyId}`, {
+      token: hrToken,
+      body: { title: 'Should Fail' }
+    });
+    assert.strictEqual(editClosed.status, 400);
+
+    // ------------------------------------------------------------------
+    // 4. Dept Lead Hiring Request -> HR AI Draft -> HR Edit/Create -> Dept Lead Reject/Approve -> Publish
+    // ------------------------------------------------------------------
+    // Cross-department request submission blocked (403)
+    const crossDeptReq = await api(server, 'POST', '/api/vacancy-requests', {
+      token: engLeadToken,
+      body: {
+        roleTitle: 'Cross Dept Attempt',
+        department: 'Design',
+        requirementDescription: 'Should be rejected because Engineering Lead cannot request for Design.'
+      }
+    });
+    assert.strictEqual(crossDeptReq.status, 403);
+
+    // Short requirement description blocked (400)
+    const shortReq = await api(server, 'POST', '/api/vacancy-requests', {
+      token: engLeadToken,
+      body: { roleTitle: 'Short Brief', requirementDescription: 'Too short' }
+    });
+    assert.strictEqual(shortReq.status, 400);
+
+    // eng.lead submits a realistic hiring requirement brief
+    const createReqRes = await api(server, 'POST', '/api/vacancy-requests', {
+      token: engLeadToken,
+      body: {
+        roleTitle: 'E2E Platform Security Engineer',
+        requirementDescription:
+          'Need an engineer to build OAuth2/JWT APIs in Node.js and TypeScript, harden MongoDB, and run automated security checks. Preferred: Docker, AWS, 4+ years experience.',
+        location: 'Colombo / Hybrid',
+        employmentType: 'Full-Time',
+        salaryRange: '$3,600 - $4,900 / month'
+      }
+    });
+    assert.strictEqual(createReqRes.status, 201, JSON.stringify(createReqRes.body));
+    createdReqId = createReqRes.body.data._id;
+    assert.strictEqual(createReqRes.body.data.department, 'Engineering');
+    assert.strictEqual(createReqRes.body.data.status, 'Submitted');
+
+    // Department isolation on GET /api/vacancy-requests & GET /api/vacancy-requests/:id
+    const engReqs = await api(server, 'GET', '/api/vacancy-requests?department=Design', { token: engLeadToken });
+    assert.strictEqual(engReqs.status, 200);
+    assert.ok(engReqs.body.data.every((r) => r.department.trim().toLowerCase() === 'engineering'));
+    assert.ok(engReqs.body.data.some((r) => r._id === createdReqId));
+
+    const designReqs = await api(server, 'GET', '/api/vacancy-requests?department=Engineering', { token: designLeadToken });
+    assert.strictEqual(designReqs.status, 200);
+    assert.ok(!designReqs.body.data.some((r) => r._id === createdReqId));
+
+    const designReqById = await api(server, 'GET', `/api/vacancy-requests/${createdReqId}`, { token: designLeadToken });
+    assert.strictEqual(designReqById.status, 403);
+
+    // DepartmentLead cannot run AI generation
+    const leadGenAttempt = await api(server, 'POST', `/api/vacancy-requests/${createdReqId}/generate`, { token: engLeadToken });
+    assert.strictEqual(leadGenAttempt.status, 403);
+
+    // HR lists requests & generates AI vacancy draft from the Department Lead's brief
+    const hrReqs = await api(server, 'GET', '/api/vacancy-requests?status=Submitted&search=Security', { token: hrToken });
+    assert.strictEqual(hrReqs.status, 200);
+    assert.ok(hrReqs.body.data.some((r) => r._id === createdReqId));
+
+    const genRes = await api(server, 'POST', `/api/vacancy-requests/${createdReqId}/generate`, { token: hrToken });
+    assert.strictEqual(genRes.status, 200, JSON.stringify(genRes.body));
+    const { request: updatedReq, draft } = genRes.body.data;
+    assert.strictEqual(updatedReq.status, 'DraftGenerated');
+    assert.strictEqual(draft.department, 'Engineering');
+    assert.ok(draft.description && draft.description.length > 20);
+    assert.ok(draft.responsibilities && draft.responsibilities.length > 20);
+    assert.ok(Array.isArray(draft.requiredSkills) && draft.requiredSkills.length > 0);
+    assert.ok(Array.isArray(draft.preferredSkills));
+    const draftReqLower = new Set(draft.requiredSkills.map((s) => s.toLowerCase()));
+    assert.ok(draft.preferredSkills.every((s) => !draftReqLower.has(s.toLowerCase())));
+
+    // Mismatched department when linking requestId must fail (400)
+    const wrongDeptLink = await api(server, 'POST', '/api/vacancies', {
+      token: hrToken,
+      body: {
+        title: draft.title,
+        department: 'Design',
+        responsibilities: draft.responsibilities,
+        requiredSkills: draft.requiredSkills,
+        preferredSkills: draft.preferredSkills,
+        requestId: createdReqId,
+        aiGenerated: true
+      }
+    });
+    assert.strictEqual(wrongDeptLink.status, 400);
+
+    // HR reviews, edits AI draft, and submits linked vacancy for Department Lead approval
+    const createFromAiRes = await api(server, 'POST', '/api/vacancies', {
+      token: hrToken,
+      body: {
+        title: `${draft.title} (HR Reviewed)`,
+        department: draft.department,
+        location: draft.location,
+        employmentType: draft.employmentType,
+        salaryRange: draft.salaryRange,
+        description: draft.description,
+        responsibilities: draft.responsibilities,
+        requiredSkills: [...draft.requiredSkills, 'OWASP'],
+        preferredSkills: draft.preferredSkills,
+        experienceYears: draft.experienceYears,
+        requestId: createdReqId,
+        aiGenerated: true
+      }
+    });
+    assert.strictEqual(createFromAiRes.status, 201, JSON.stringify(createFromAiRes.body));
+    createdAiVacancyId = createFromAiRes.body.data._id;
+    assert.strictEqual(createFromAiRes.body.data.status, 'Pending');
+    assert.strictEqual(createFromAiRes.body.data.aiGenerated, true);
+    assert.strictEqual(createFromAiRes.body.data.requestId, createdReqId);
+
+    // Request is now VacancyCreated & linked to vacancyId
+    const reqAfterCreate = await api(server, 'GET', `/api/vacancy-requests/${createdReqId}`, { token: hrToken });
+    assert.strictEqual(reqAfterCreate.status, 200);
+    assert.strictEqual(reqAfterCreate.body.data.status, 'VacancyCreated');
+    assert.strictEqual(reqAfterCreate.body.data.vacancyId._id, createdAiVacancyId);
+
+    // Duplicate vacancy creation or AI regeneration on VacancyCreated request must return 409
+    const dupVacAttempt = await api(server, 'POST', '/api/vacancies', {
+      token: hrToken,
+      body: {
+        title: 'Duplicate Attempt',
+        department: 'Engineering',
+        responsibilities: 'Should fail with 409',
+        requestId: createdReqId
+      }
+    });
+    assert.strictEqual(dupVacAttempt.status, 409);
+
+    const regenAfterCreated = await api(server, 'POST', `/api/vacancy-requests/${createdReqId}/generate`, { token: hrToken });
+    assert.strictEqual(regenAfterCreated.status, 409);
+
+    // Dept Lead reviews AI-generated vacancy -> Reject -> HR revises & resubmits -> Approve -> HR Publishes
+    const aiRejectRes = await api(server, 'PUT', `/api/vacancies/${createdAiVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Rejected', approvalComments: 'Please mention incident response drill participation.' }
+    });
+    assert.strictEqual(aiRejectRes.status, 200);
+    assert.strictEqual(aiRejectRes.body.data.status, 'Rejected');
+
+    const aiResubmitRes = await api(server, 'PUT', `/api/vacancies/${createdAiVacancyId}`, {
+      token: hrToken,
+      body: {
+        responsibilities: `${draft.responsibilities}\n- Participate in quarterly security incident response drills.`,
+        resubmit: true
+      }
+    });
+    assert.strictEqual(aiResubmitRes.status, 200);
+    assert.strictEqual(aiResubmitRes.body.data.status, 'Pending');
+
+    const aiApproveRes = await api(server, 'PUT', `/api/vacancies/${createdAiVacancyId}/status`, {
+      token: engLeadToken,
+      body: { status: 'Approved', approvalComments: 'Looks great — approved!' }
+    });
+    assert.strictEqual(aiApproveRes.status, 200);
+    assert.strictEqual(aiApproveRes.body.data.status, 'Approved');
+
+    const aiPublishRes = await api(server, 'PUT', `/api/vacancies/${createdAiVacancyId}/status`, {
+      token: hrToken,
+      body: { status: 'Published' }
+    });
+    assert.strictEqual(aiPublishRes.status, 200);
+    assert.strictEqual(aiPublishRes.body.data.status, 'Published');
+
+    const publicAfterAiPub = await api(server, 'GET', '/api/vacancies');
+    assert.strictEqual(publicAfterAiPub.status, 200);
+    assert.ok(publicAfterAiPub.body.data.some((v) => v._id === createdAiVacancyId));
+
+    // Ad-hoc HR AI vacancy generation endpoint
+    const adhocGenRes = await api(server, 'POST', '/api/vacancies/generate-ai', {
+      token: hrToken,
+      body: {
+        roleTitle: 'Frontend Performance Engineer',
+        department: 'Engineering',
+        requirementDescription:
+          'Need a React and TypeScript specialist with 3+ years experience to optimize web vitals and accessibility. Nice to have: Next.js, Playwright.'
+      }
+    });
+    assert.strictEqual(adhocGenRes.status, 200, JSON.stringify(adhocGenRes.body));
+    assert.strictEqual(adhocGenRes.body.data.department, 'Engineering');
+    assert.ok(adhocGenRes.body.data.requiredSkills.length > 0);
+
+    console.log('Sprint 1 E2E verification (4-role RBAC, Dept Isolation, AI Vacancy Request Workflow, Reject/Resubmit, FR01-FR05, Admin User Mgmt) passed!');
   } finally {
     // Cleanup E2E test records
     if (createdStaffId) {
@@ -185,6 +587,14 @@ const buildMultipartCV = (fields, fileField, filename, fileBuf, mimeType) => {
     if (createdAppId) {
       await Notification.deleteMany({ relatedEntityId: createdAppId });
       await Application.findByIdAndDelete(createdAppId);
+    }
+    if (createdAiVacancyId) {
+      await Notification.deleteMany({ relatedEntityId: createdAiVacancyId });
+      await Vacancy.findByIdAndDelete(createdAiVacancyId);
+    }
+    if (createdReqId) {
+      await Notification.deleteMany({ relatedEntityId: createdReqId });
+      await VacancyRequest.findByIdAndDelete(createdReqId);
     }
     if (createdVacancyId) {
       await Notification.deleteMany({ relatedEntityId: createdVacancyId });
